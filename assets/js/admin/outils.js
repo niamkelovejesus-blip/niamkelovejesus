@@ -440,6 +440,41 @@
   });
 })();
 
+/* =====================================================================
+   INVITATIONS DE DISCUSSION : qui a invité qui (lecture seule)
+   ===================================================================== */
+(function () {
+  'use strict';
+  V.invitations = async () => {
+    const [{ data }, profs] = await Promise.all([
+      q(sb.from('conversation_invites').select('*').order('created_at', { ascending: false }).limit(LIM('invitations'))),
+      q(sb.rpc('admin_profiles')).then(r => r.data || []).catch(() => [])
+    ]);
+    const byU = {}; profs.forEach(p => { byU[p.id] = p; });
+    profs.forEach(p => { if (p.user_id) byU[p.user_id] = p; });
+    const nm = id => { const p = byU[id]; return p ? esc([p.name, p.last_name].filter(Boolean).join(' ') || p.email || 'Membre') + (p.email ? `<span class="sub">${esc(p.email)}</span>` : '') : '<span class="m">Membre supprimé ou inconnu</span>'; };
+    const ST = { pending: ['pending', 'En attente'], accepted: ['approved', 'Acceptée'], declined: ['rejected', 'Refusée'] };
+    const stag = v => { const x = ST[v] || ['', v || '']; return `<span class="tag ${x[0]}">${esc(x[1])}</span>`; };
+    const nP = data.filter(r => r.status === 'pending').length;
+    $('#main').innerHTML = head('Invitations', `${data.length} invitation${data.length > 1 ? 's' : ''} · ${nP} en attente`,
+      `<div class="acts"><select id="sf" style="width:auto"><option value="">Toutes</option><option value="pending">En attente</option><option value="accepted">Acceptées</option><option value="declined">Refusées</option></select></div>`)
+      + '<p class="m" style="margin:0 0 10px">Un membre en invite un autre à discuter. L’invitation reste « en attente » jusqu’à ce que le membre invité l’accepte ou la refuse sur le site : vous n’avez rien à approuver ici.</p><div id="t"></div>' + moreBtn('invitations', data.length);
+    const draw = () => {
+      const sf = $('#sf').value;
+      $('#t').innerHTML = tbl([
+        ['Date', r => day(r.created_at)],
+        ['Invité par', r => nm(r.sender_id)],
+        ['Membre invité', r => nm(r.receiver_id)],
+        ['État', r => stag(r.status)]
+      ], data.filter(r => !sf || r.status === sf));
+    };
+    $('#sf').onchange = draw; draw();
+  };
+  // place l'onglet « Invitations » juste après « Signalements » dans le menu
+  const e = Object.entries(TABS); e.forEach(([k]) => delete TABS[k]);
+  e.forEach(([k, v]) => { TABS[k] = v; if (k === 'reports') TABS.invitations = ['Invitations', 'mail', 'Gestion']; });
+})();
+
 /* Démarrage de l'admin une fois les outils en place (le script principal ne démarre pas tout seul). */
 window.nljStarted = true;
 startAdmin();

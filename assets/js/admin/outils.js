@@ -67,7 +67,7 @@
      2. JOURNAL DES ACTIONS ADMIN
      ===================================================================== */
   const LBL = {
-    delProfile: 'Membre supprimé', memSuspend: 'Membre suspendu', memRestore: 'Membre réactivé',
+    delProfile: 'Membre supprimé', memApprove: 'Membre approuvé', memApproveAll: 'Membres en attente approuvés', memReject: 'Membre refusé', memSuspend: 'Membre suspendu', memRestore: 'Membre réactivé',
     repSuspend: 'Membre suspendu (signalement)', repRestore: 'Membre réactivé (signalement)', repClose: 'Signalement classé',
     delMsg: 'Message supprimé', delConf: 'Confession supprimée', payNo: 'Paiement refusé', payOk: 'Paiement validé · Premium activé',
     toggleVis: 'Visibilité modifiée', togglePrayer: 'Visibilité d’une prière modifiée', delPrayer: 'Prière supprimée',
@@ -144,7 +144,19 @@
     const nSusp = all.filter(r => r.status === 'rejected').length;
     $('#main').innerHTML = head('Membres', `${all.length} membre${all.length > 1 ? 's' : ''} inscrit${all.length > 1 ? 's' : ''}${nSusp ? ` · ${nSusp} suspendu${nSusp > 1 ? 's' : ''}` : ''} · cliquez sur une photo pour la changer`,
       `<div class="acts"><input id="s" type="search" placeholder="Rechercher un nom ou un email"><select id="sf" style="width:auto"><option value="">Tous</option><option value="approved">Actifs</option><option value="rejected">Suspendus</option><option value="pending">En attente</option></select>${csvBtn('members')}</div>`)
-      + '<div id="t"></div>';
+      + '<div id="pend"></div><div id="t"></div>';
+    const pend = all.filter(r => r.status === 'pending');
+    if (pend.length) $('#pend').innerHTML = `<div class="note" style="margin-bottom:14px"><b>⏳ ${pend.length} membre${pend.length > 1 ? 's' : ''} en attente d’approbation</b> : tant qu’ils ne sont pas approuvés, ils ne sont pas visibles sur le site.${pend.length > 1 ? ` <button class="ok" data-a="memApproveAll" data-id="all" style="margin-left:8px">Tout approuver</button>` : ''}</div>`
+      + tbl([
+        ['', r => `<span class="av"${r.photo_url ? ` style="background:url('${esc(r.photo_url)}') center/cover"` : ''}></span>`],
+        ['Nom', r => esc(fullName(r))],
+        ['Email', r => esc(r.email)],
+        ['Âge', r => esc(r.age)],
+        ['Lieu', r => esc([r.city, r.country].filter(Boolean).join(', '))],
+        ['Église', r => esc(r.church)],
+        ['Inscrit le', r => day(r.created_at)],
+        ['', r => `<button class="ok" data-a="memApprove" data-id="${esc(r.id)}">Approuver</button><button class="d" data-a="memReject" data-id="${esc(r.id)}">Refuser</button>`, 1]
+      ], pend);
     const draw = () => {
       const f = $('#s').value.toLowerCase(), sf = $('#sf').value;
       const list = all.filter(r => (!sf || r.status === sf) && [r.name, r.last_name, r.email].filter(Boolean).join(' ').toLowerCase().includes(f));
@@ -163,6 +175,7 @@
         ['Inscrit le', r => day(r.created_at)],
         ['', r => (r.status === 'rejected'
           ? `<button data-a="memRestore" data-id="${esc(r.id)}">Réactiver</button>`
+          : r.status === 'pending' ? `<button class="ok" data-a="memApprove" data-id="${esc(r.id)}">Approuver</button>`
           : `<button data-a="memSuspend" data-id="${esc(r.id)}">Suspendre</button>`) + `<button class="d" data-a="delProfile" data-id="${esc(r.id)}">Supprimer</button>`, 1]
       ], shown);
     };
@@ -170,6 +183,21 @@
   };
 
   Object.assign(A, {
+    memApprove: id => {
+      const m = findMember(id); if (!m) return toast('Membre introuvable', true);
+      return act(() => setSuspension(id, { status: 'approved', suspended_reason: null, suspended_at: null }), fullName(m) + ' approuvé : son profil est visible sur le site');
+    },
+    memReject: id => {
+      const m = findMember(id); if (!m) return toast('Membre introuvable', true);
+      if (!confirm(`Refuser ${fullName(m)} ? Son profil ne sera pas visible sur le site (rien n’est effacé, vous pourrez l’approuver plus tard).`)) return;
+      return act(() => setSuspension(id, { status: 'rejected', suspended_reason: 'Refusé à l’inscription', suspended_at: new Date().toISOString() }), 'Membre refusé');
+    },
+    memApproveAll: () => {
+      const l = (cache.membersAll || []).filter(r => r.status === 'pending'); if (!l.length) return;
+      if (!confirm(`Approuver les ${l.length} membres en attente ?`)) return;
+      if (act.ctx) act.ctx.details = l.length + ' membres';
+      return act(async () => { for (const r of l) await setSuspension(r.id, { status: 'approved', suspended_reason: null, suspended_at: null }); }, l.length + ' membres approuvés');
+    },
     memSuspend: id => {
       const m = findMember(id); if (!m) return toast('Membre introuvable', true);
       const why = prompt(`Suspendre ${fullName(m)} ?\n\nSon profil ne sera plus visible sur le site. Rien n’est effacé : vous pourrez le réactiver quand vous voulez.\n\nRaison (facultatif : faux profil, comportement abusif…) :`, '');

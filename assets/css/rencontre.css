@@ -956,3 +956,35 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
 .vp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.72rem;color:rgba(15,42,74,.75)}
 .vp-time{font-variant-numeric:tabular-nums}
 .vp-spd{border:0;background:rgba(15,42,74,.12);color:#0f2a4a;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800;cursor:pointer}
+
+/* === v33 : téléphone — zone d'écriture plus large (boutons plus petits) et en-tête de discussion plus compact === */
+@media(max-width:600px){
+  .msgr .chat-form,#chatForm{gap:6px!important;padding:8px 8px 4px!important}
+  #chatForm #chatPhoto,#chatForm #chatVideo{width:40px!important;height:40px!important;background-size:21px 21px!important}
+  #chatForm #chatMic,#chatForm .mg-send{width:46px!important;height:46px!important}
+  #chatForm #chatMic{background-size:23px 23px!important}
+  .msgr .chat-form input{padding:12px 14px!important;min-width:0}
+  #chatRecBar{height:46px;padding:0 12px;gap:8px}
+  #chatRecLock{bottom:74px}
+  .mg-head{padding:8px 10px!important;gap:8px!important;min-height:64px!important}
+  .mg-head .mg-av{width:42px!important;height:42px!important}
+  .mg-head h3{font-size:1.05rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mg-head .mg-hb,#chatCall{width:36px;height:36px;padding:0;font-size:1.1rem;flex:none}
+}
+
+/* === v34 : bouton appel vidéo dans l'en-tête, à côté de l'appel audio === */
+.mg-head #chatVideo{font-size:0!important;width:42px!important;height:42px!important;border:0!important;border-radius:50%!important;flex:none;background-color:rgba(255,255,255,.14)!important;background-size:22px 22px!important;background-repeat:no-repeat!important;background-position:center!important;padding:0;transition:background-color .15s,transform .15s}
+.mg-head #chatVideo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M15 10l6-3v10l-6-3z'/%3E%3C/svg%3E")!important}
+.mg-head #chatVideo:hover{background-color:rgba(255,255,255,.28)!important;transform:scale(1.06)}
+@media(max-width:600px){.mg-head #chatVideo{width:36px!important;height:36px!important;background-size:20px 20px!important}}
+
+/* === v35 : petits écrans — son / signaler / bloquer passent dans le menu ⋮ === */
+#chatMore,#chatMoreMenu{display:none}
+.mg-head{position:relative}
+@media(max-width:600px){
+  .mg-head #chatBell,.mg-head #chatReport,.mg-head #chatBlock{display:none!important}
+  #chatMore{display:inline-grid!important;place-items:center;width:34px;height:36px;flex:none;color:#fff;font-size:1.5rem;font-weight:800;line-height:1;padding:0;border:0;background:transparent;cursor:pointer}
+  #chatMoreMenu:not([hidden]){display:flex;flex-direction:column;position:absolute;top:calc(100% - 4px);inset-inline-end:8px;z-index:30;min-width:210px;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(15,42,74,.3);padding:6px;border:1px solid #eadfc8}
+  #chatMoreMenu button{border:0;background:transparent;text-align:start;padding:12px 14px;border-radius:10px;font-size:.95rem;color:#0f2a4a;cursor:pointer;font-family:inherit}
+  #chatMoreMenu button:active,#chatMoreMenu button:hover{background:#f6ecd5}
+}

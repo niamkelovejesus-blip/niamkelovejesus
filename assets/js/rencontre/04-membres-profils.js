@@ -117,7 +117,7 @@
   document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('#chatBlock,#chatReport');if(!t)return;if(t.id==='chatBlock')toggleBlock();else reportChat();});
   function todayISO(){var d=new Date();d.setUTCHours(0,0,0,0);return d.toISOString();}
   async function countMsgs(to,since){
-    try{var q=supabaseClient.from('messages').select('id',{count:'exact',head:true}).eq('sender_id',NLJ.user.id).eq('receiver_id',to);if(since)q=q.gte('created_at',since);var r=await q;return r.error?0:(r.count||0);}catch(e){return 0;}
+    try{var q=supabaseClient.from('messages').select('id',{count:'exact',head:true}).eq('sender_id',NLJ.user.id).eq('receiver_id',to).not('body','like','theme:%');if(since)q=q.gte('created_at',since);var r=await q;return r.error?0:(r.count||0);}catch(e){return 0;}
   }
   async function sendInvite(u){
     if(!(await profileComplete())){showToast('📸 Complète ton profil (prénom, âge et photo) avant d\'envoyer une invitation');try{var pr=document.getElementById('profil');if(pr)pr.scrollIntoView({behavior:'smooth'});}catch(e){}return;}
@@ -160,7 +160,7 @@
   function lrKey(){return 'nlj_lastread_'+(NLJ.user?NLJ.user.id:'');}
   function lrGet(){try{return JSON.parse(localStorage.getItem(lrKey())||'{}');}catch(e){return {};}}
   function markRead(u){var r=lrGet(),had=chat.msgs.some(function(m){return m.sender_id===u&&isUnread(m,r);});r[u]=new Date().toISOString();try{localStorage.setItem(lrKey(),JSON.stringify(r));}catch(e){}if(had)sendRead(u);}
-  function isUnread(m,r){return m.receiver_id===NLJ.user.id&&new Date(m.created_at)>new Date(r[m.sender_id]||0);}
+  function isUnread(m,r){return !isTheme(m)&&m.receiver_id===NLJ.user.id&&new Date(m.created_at)>new Date(r[m.sender_id]||0);}
   function unreadOf(u){var r=lrGet();return chat.msgs.filter(function(m){return m.sender_id===u&&isUnread(m,r);}).length;}
   function updBadge(){var n=0;if(NLJ.user){var r=lrGet();n=chat.msgs.filter(function(m){return isUnread(m,r);}).length;Object.keys(chat.inv||{}).forEach(function(u){if(invState(u)==='pending_in')n++;});}
     document.querySelectorAll('.msg-badge').forEach(function(e){e.textContent=n>99?'99+':n;e.style.display=n?'':'none';});}
@@ -181,6 +181,7 @@
     updBadge();
   }
   function renderMsgs(){
+    try{applyTheme();}catch(e){}
     var box=$('chatMessages');
     if(!chat.current){$('chatTitle').textContent='Messages';$('chatAv').innerHTML='<span class="mg-av">💬</span>';box.innerHTML='<div class="mg-empty big"><div>💬</div><b>Tes messages</b><p>Choisis une conversation, ou écris à un membre depuis sa carte de profil.</p></div>';return;}
     markRead(chat.current);renderContacts();
@@ -230,12 +231,13 @@
   (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
     if(hd&&rp&&!$('chatBell')){var b=document.createElement('button');b.type='button';b.id='chatBell';b.className='mg-hb';b.setAttribute('aria-label','Son des messages');hd.insertBefore(b,rp);
       b.addEventListener('click',function(){var on=soundOn();try{localStorage.setItem(SND_KEY,on?'0':'1');}catch(e){}bellSync();if(!on)ding('notif');});}
-    if(hd&&!$('chatTyping')){var s=document.createElement('span');s.id='chatTyping';s.className='mg-typing';s.textContent='est en train d\u2019écrire…';var sb=$('chatSubtitle');if(sb&&sb.parentNode)sb.parentNode.appendChild(s);}
+    if(hd&&!$('chatTyping')){var s=document.createElement('span');s.id='chatTyping';s.className='mg-typing';s.innerHTML='<span class="mg-pen">\u270F\uFE0F</span> est en train d\u2019écrire…';var sb=$('chatSubtitle');if(sb&&sb.parentNode)sb.parentNode.appendChild(s);}
     bellSync();})();
 
   /* notification d'un message reçu (son + bulle), une seule fois par message */
   function notifyIncoming(m){
     if(!m||!NLJ.user||m.receiver_id!==NLJ.user.id||notified[m.id])return;notified[m.id]=1;
+    if(isTheme(m)){try{showToast('🎨 '+nameOf(m.sender_id)+' a changé la couleur du tchat');}catch(e){}return;}
     var inThread=panelOpen()&&chat.current===m.sender_id&&!document.hidden;
     if(inThread){ding('in');return;}
     ding('notif');
@@ -267,9 +269,9 @@
     var hd=document.querySelector('#chatPanel .mg-head'),box=$('chatMessages');if(!hd||!box)return;
     var on=!!chat.typing&&!!chat.current;hd.classList.toggle('typing',on);
     var tb=box.querySelector('.mg-b.typing');
-    if(on&&!tb){var near=box.scrollHeight-box.scrollTop-box.clientHeight<120;tb=document.createElement('div');tb.className='mg-b them typing';tb.innerHTML='<span></span><span></span><span></span>';box.appendChild(tb);if(near)box.scrollTop=box.scrollHeight;}
+    if(on&&!tb){var near=box.scrollHeight-box.scrollTop-box.clientHeight<120;tb=document.createElement('div');tb.className='mg-b them typing';tb.innerHTML='<em class="mg-pen">\u270F\uFE0F</em><i class="mg-squig"></i><b class="mg-spk">\u2728</b>';box.appendChild(tb);if(near)box.scrollTop=box.scrollHeight;}
     else if(!on&&tb)tb.remove();
-    var cts=document.querySelectorAll('.mg-ct[data-chat]');cts.forEach(function(c){var u=c.getAttribute('data-chat'),sp=c.querySelector('.mg-ci span');if(!sp)return;if(on&&u===chat.current){if(!sp.getAttribute('data-keep'))sp.setAttribute('data-keep',sp.textContent);sp.textContent='écrit…';sp.classList.add('wr');}else if(sp.getAttribute('data-keep')){sp.textContent=sp.getAttribute('data-keep');sp.removeAttribute('data-keep');sp.classList.remove('wr');}});
+    var cts=document.querySelectorAll('.mg-ct[data-chat]');cts.forEach(function(c){var u=c.getAttribute('data-chat'),sp=c.querySelector('.mg-ci span');if(!sp)return;if(on&&u===chat.current){if(!sp.getAttribute('data-keep'))sp.setAttribute('data-keep',sp.textContent);sp.innerHTML='<span class="mg-pen">\u270F\uFE0F</span> écrit…';sp.classList.add('wr');}else if(sp.getAttribute('data-keep')){sp.textContent=sp.getAttribute('data-keep');sp.removeAttribute('data-keep');sp.classList.remove('wr');}});
   }
   function sendTyping(){
     if(!chat.current||!NLJ.user)return;var now=Date.now();if(now-lastTypSent<2500)return;
@@ -329,7 +331,7 @@
   }
   function listHtml(list){
     var out='',last='';
-    list.forEach(function(m){var d=new Date(m.created_at),k=d.toDateString();if(k!==last){last=k;out+='<div class="mg-day"><span>'+esc(dayLabel(d))+'</span></div>';}out+=bubbleHtml(m);});
+    list.forEach(function(m){var d=new Date(m.created_at),k=d.toDateString();if(k!==last){last=k;out+='<div class="mg-day"><span>'+esc(dayLabel(d))+'</span></div>';}out+=isTheme(m)?themeNote(m):bubbleHtml(m);});
     return out;
   }
   function panelOpen(){var p=$('chatPanel');return p&&!p.classList.contains('hidden');}
@@ -348,6 +350,66 @@
     }catch(e){}
     rtEnsure();
   }
+  /* ===== Couleur de la discussion (v34) : bouton ⋮ en haut, la couleur choisie s'applique aussi chez l'autre personne =====
+     La couleur est enregistrée comme un petit message spécial « theme:xxx » dans la conversation (aucune table à créer).
+     La couleur en vigueur = le dernier « theme: » de la conversation, quel que soit celui qui l'a envoyé. */
+  var THEMES=[
+    {k:'nuit',n:'Bleu nuit',a:'#0f2a4a',b:'#1e4d86'},
+    {k:'foret',n:'Vert forêt',a:'#0b4d33',b:'#168a5c'},
+    {k:'violet',n:'Violet',a:'#4b2179',b:'#7a45b8'},
+    {k:'bordeaux',n:'Bordeaux',a:'#6e1531',b:'#a8284f'},
+    {k:'rose',n:'Rose',a:'#9c1a5c',b:'#d6387f'},
+    {k:'chocolat',n:'Chocolat',a:'#4a2f17',b:'#7d5330'},
+    {k:'orange',n:'Orange',a:'#a8470a',b:'#e07a1f'}
+  ];
+  function isTheme(m){return !!m&&typeof m.body==='string'&&m.body.indexOf('theme:')===0;}
+  function themeBy(k){for(var i=0;i<THEMES.length;i++)if(THEMES[i].k===k)return THEMES[i];return null;}
+  function themeKey(u){
+    var k='nuit';if(!u)return k;
+    chat.msgs.forEach(function(m){if(isTheme(m)&&partnerOf(m)===u){var t=themeBy(m.body.slice(6));if(t)k=t.k;}});
+    return k;
+  }
+  function applyTheme(){
+    var host=document.querySelector('#chatPanel .msgr');if(!host)return;
+    var t=themeBy(themeKey(chat.current))||THEMES[0];
+    host.setAttribute('data-theme',t.k);host.style.setProperty('--tA',t.a);host.style.setProperty('--tB',t.b);
+    var pop=$('chatThemePop');if(pop){pop.querySelectorAll('[data-theme-k]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-theme-k')===t.k);});}
+  }
+  function themeNote(m){
+    var t=themeBy(m.body.slice(6));if(!t)return '';
+    var who=m.sender_id===NLJ.user.id?'Tu as':esc(nameOf(m.sender_id))+' a';
+    return '<div class="mg-day mg-themenote"><span><i class="mg-sw" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></i> '+who+' choisi la couleur « '+esc(t.n)+' »</span></div>';
+  }
+  function closeThemePop(){var p=$('chatThemePop');if(p)p.remove();}
+  function openThemePop(){
+    if(!chat.current){return;}
+    if($('chatThemePop')){closeThemePop();return;}
+    var host=document.querySelector('#chatPanel .msgr');if(!host)return;
+    var cur=themeKey(chat.current),o=document.createElement('div');o.id='chatThemePop';o.className='mg-theme-pop';o.setAttribute('role','dialog');o.setAttribute('aria-label','Couleur de la discussion');
+    o.innerHTML='<p class="mg-tp-t">🎨 Couleur de la discussion</p><p class="mg-tp-s">'+esc(nameOf(chat.current))+' verra la même couleur.</p><div class="mg-tp-g">'+
+      THEMES.map(function(t){return '<button type="button" class="mg-tp-b'+(t.k===cur?' on':'')+'" data-theme-k="'+t.k+'" aria-label="'+esc(t.n)+'"><span class="mg-tp-c" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></span><small>'+esc(t.n)+'</small></button>';}).join('')+'</div>';
+    host.appendChild(o);
+  }
+  async function setTheme(k){
+    var t=themeBy(k);if(!t||!chat.current||!NLJ.user)return;
+    closeThemePop();
+    if(themeKey(chat.current)===k){return;}
+    if(invState(chat.current)!=='accepted'){showToast('✉️ La couleur se change quand l\'invitation est acceptée');return;}
+    var r=await supabaseClient.from('messages').insert([{sender_id:NLJ.user.id,receiver_id:chat.current,body:'theme:'+k}]).select('id,sender_id,receiver_id,body,created_at').single();
+    if(r.error||!r.data){console.error('theme:',r.error);showToast('❌ Couleur non changée : '+((r.error&&r.error.message)||'réessaie'));return;}
+    if(!chat.msgs.some(function(x){return x.id===r.data.id;}))chat.msgs.push(r.data);
+    renderContacts();renderMsgs();
+    showToast('🎨 Couleur « '+t.n+' » : '+nameOf(chat.current)+' la voit aussi');
+  }
+  (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
+    if(hd&&rp&&!$('chatTheme')){var b=document.createElement('button');b.type='button';b.id='chatTheme';b.className='mg-hb';b.title='Couleur de la discussion';b.setAttribute('aria-label','Couleur de la discussion');b.setAttribute('aria-haspopup','dialog');b.textContent='⋮';hd.insertBefore(b,rp);}})();
+  document.addEventListener('click',function(e){
+    var t=e.target&&e.target.closest?e.target:null;if(!t)return;
+    if(t.closest('#chatTheme')){openThemePop();return;}
+    var sw=t.closest('[data-theme-k]');if(sw&&sw.closest('#chatThemePop')){setTheme(sw.getAttribute('data-theme-k'));return;}
+    if($('chatThemePop')&&!t.closest('#chatThemePop'))closeThemePop();
+  });
+
   function lockUI(){
     var p=$('chatPanel');p.classList.remove('hidden');
     $('chatTitle').textContent='💳 Tchat réservé aux abonnés en Jésus';
@@ -371,7 +433,7 @@
   }
   function applyComposer(){
     var st=chat.current?invState(chat.current):'none',off=!chat.current||st==='none'||st==='pending_in'||st==='declined_in'||st==='blocked';
-    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';var vb=$('chatVideo');if(vb)vb.style.display=chat.current?'':'none';var mo=$('chatMore');if(mo)mo.style.display=chat.current?'':'none';
+    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';
     var inp=$('chatInput'),btn=document.querySelector('#chatForm .mg-send');
     if(inp){inp.disabled=off;inp.required=!off;inp.placeholder=off?(st==='blocked'?'Membre bloqué':st==='none'?'Envoie d\'abord une invitation…':'Accepte l\'invitation pour répondre…'):'Écris un message au nom de Jésus…';}
     if(btn)btn.disabled=off;
@@ -429,7 +491,7 @@
     return '<div class="vp"><button type="button" class="vp-btn" aria-label="Écouter le message vocal"></button><div class="vp-mid"><div class="vp-bars" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">'+waveBars(path)+'</div><div class="vp-row"><span class="vp-time">0:00</span><button type="button" class="vp-spd" aria-label="Vitesse de lecture">1×</button></div></div><audio hidden preload="metadata" data-voice="'+esc(path)+'"></audio></div>';
   }
   function isPhoto(m){return typeof m.body==='string'&&m.body.indexOf('photo:')===0;}
-  function previewOf(m){var b=String(m.body);return isVoice(m)?'🎤 Message vocal':isPhoto(m)?'📷 Photo':b.indexOf(AUDIO_PRE)===0?'📞 Appel audio':b.indexOf(CALL_PRE)===0?'📹 Appel vidéo':b.substring(0,28);}
+  function previewOf(m){var b=String(m.body);return isTheme(m)?'🎨 Couleur du tchat':isVoice(m)?'🎤 Message vocal':isPhoto(m)?'📷 Photo':b.indexOf(AUDIO_PRE)===0?'📞 Appel audio':b.indexOf(CALL_PRE)===0?'📹 Appel vidéo':b.substring(0,28);}
   async function hydrateVoice(box){
     var els=box.querySelectorAll('audio[data-voice]');
     for(var i=0;i<els.length;i++){
@@ -459,7 +521,7 @@
   function recUI(on,locked){
     var f=$('chatForm');if(!f)return;
     f.classList.toggle('recording',!!on);f.classList.toggle('locked',!!(on&&locked));
-    var h=$('chatRecHint');if(h){h.textContent=locked?'Enregistrement…':'‹ Glisse pour annuler';h.style.opacity=1;}
+    var h=$('chatRecHint');if(h){h.textContent=locked?'Enregistrement en cours…':'‹ Glisse pour annuler';h.style.opacity=1;}
     var t=$('chatRecTime');if(t&&!on)t.textContent='0:00';
     var m=$('chatMic');if(m){m.setAttribute('aria-label',locked?'Envoyer le message vocal':'Message vocal');}
   }
@@ -597,28 +659,8 @@
     if(w)w.location.href=link;else showToast('📞 Appel envoyé : clique sur « Rejoindre » dans la conversation');
   }
   (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
-    if(hd&&rp&&!$('chatCall')){var b=document.createElement('button');b.type='button';b.id='chatCall';b.className='mg-hb';b.title='Appel audio (Premium)';b.setAttribute('aria-label','Appel audio');b.style.display='none';b.textContent='📞';hd.insertBefore(b,rp);}
-    var v=$('chatVideo');if(hd&&rp&&v&&v.parentNode!==hd){v.classList.add('mg-hb');v.style.display='none';hd.insertBefore(v,rp);}   /* l'appel vidéo rejoint l'appel audio dans l'en-tête */
-  })();
+    if(hd&&rp&&!$('chatCall')){var b=document.createElement('button');b.type='button';b.id='chatCall';b.className='mg-hb';b.title='Appel audio (Premium)';b.setAttribute('aria-label','Appel audio');b.style.display='none';b.textContent='📞';hd.insertBefore(b,rp);}})();
   document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('#chatCall'):null;if(t)audioCallClick();});
-
-  /* ===== Menu ⋮ de l'en-tête (petits écrans) : son, signaler, bloquer — pour laisser la place au nom et aux appels ===== */
-  (function(){
-    var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
-    if(!hd||!rp||$('chatMore'))return;
-    var mb=document.createElement('button');mb.type='button';mb.id='chatMore';mb.className='mg-hb';mb.textContent='⋮';mb.setAttribute('aria-label','Plus d\u2019options');mb.setAttribute('aria-haspopup','menu');mb.setAttribute('aria-expanded','false');
-    hd.insertBefore(mb,rp);
-    var menu=document.createElement('div');menu.id='chatMoreMenu';menu.setAttribute('role','menu');menu.hidden=true;hd.appendChild(menu);
-    function close(){menu.hidden=true;mb.setAttribute('aria-expanded','false');}
-    function build(){
-      var items=[['chatBell','🔔'],['chatReport','🚩'],['chatBlock','🚫']],h='';
-      items.forEach(function(it){var el=$(it[0]);if(!el)return;var lab=el.getAttribute('title')||el.getAttribute('aria-label')||'';h+='<button type="button" role="menuitem" data-more="'+it[0]+'">'+it[1]+' '+esc(lab)+'</button>';});
-      menu.innerHTML=h;
-    }
-    mb.addEventListener('click',function(e){e.stopPropagation();if(!menu.hidden){close();return;}build();menu.hidden=false;mb.setAttribute('aria-expanded','true');});
-    menu.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-more]'):null;if(!b)return;var el=$(b.getAttribute('data-more'));close();if(el)el.click();});
-    document.addEventListener('click',function(e){if(!menu.hidden&&!(e.target.closest&&e.target.closest('#chatMoreMenu')))close();});
-  })();
 
   /* ===== Photo dans le tchat (Premium) ===== */
   var PHOTO_MAX_MB=10,PHOTO_SIDE=1600;

@@ -501,7 +501,7 @@ currentChatUser=n;
 if(!chatConversations[n]) chatConversations[n]=[{from:"them",text:`Bonjour en Jésus, je suis ${n}. Que Dieu bénisse votre journée au nom de Jésus 🙏✝️ J'ai vu votre profil et j'aimerais faire connaissance en Jésus au nom de Jésus-Christ.`,time:new Date().toLocaleTimeString()}];
 document.getElementById("chatPanel").classList.remove("hidden");
 document.getElementById("chatTitle").textContent=n+" en Jésus";
-document.getElementById("chatSubtitle").textContent=isPremium ? "✅ Premium - Tchat illimité en Jésus" : "🎁 Tchat gratuit - "+(1-freeChatsUsed)+" restant en Jésus";
+document.getElementById("chatSubtitle").textContent=isPremium ? "" : "🎁 Tchat gratuit - "+(1-freeChatsUsed)+" restant en Jésus";
 renderChatContacts();
 renderChatMessages(n);
 /* fenêtre plein écran : pas de défilement de la page derrière */

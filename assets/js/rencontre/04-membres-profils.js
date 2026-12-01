@@ -380,6 +380,11 @@
     var who=m.sender_id===NLJ.user.id?'Tu as':esc(nameOf(m.sender_id))+' a';
     return '<div class="mg-day mg-themenote"><span><i class="mg-sw" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></i> '+who+' choisi la couleur « '+esc(t.n)+' »</span></div>';
   }
+  function menuRows(){
+    var ids=['chatBell','chatReport','chatBlock'],out='';
+    ids.forEach(function(id){var el=$(id);if(!el)return;var ic=id==='chatReport'?'🚩':(el.textContent||'•');out+='<button type="button" class="mg-tp-row" data-menu-btn="'+id+'"><span>'+esc(ic)+'</span> '+esc(el.title||el.getAttribute('aria-label')||'')+'</button>';});
+    return out?'<div class="mg-tp-menu">'+out+'</div>':'';
+  }
   function closeThemePop(){var p=$('chatThemePop');if(p)p.remove();}
   function openThemePop(){
     if(!chat.current){return;}
@@ -387,7 +392,7 @@
     var host=document.querySelector('#chatPanel .msgr');if(!host)return;
     var cur=themeKey(chat.current),o=document.createElement('div');o.id='chatThemePop';o.className='mg-theme-pop';o.setAttribute('role','dialog');o.setAttribute('aria-label','Couleur de la discussion');
     o.innerHTML='<p class="mg-tp-t">🎨 Couleur de la discussion</p><p class="mg-tp-s">'+esc(nameOf(chat.current))+' verra la même couleur.</p><div class="mg-tp-g">'+
-      THEMES.map(function(t){return '<button type="button" class="mg-tp-b'+(t.k===cur?' on':'')+'" data-theme-k="'+t.k+'" aria-label="'+esc(t.n)+'"><span class="mg-tp-c" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></span><small>'+esc(t.n)+'</small></button>';}).join('')+'</div>';
+      THEMES.map(function(t){return '<button type="button" class="mg-tp-b'+(t.k===cur?' on':'')+'" data-theme-k="'+t.k+'" aria-label="'+esc(t.n)+'"><span class="mg-tp-c" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></span><small>'+esc(t.n)+'</small></button>';}).join('')+'</div>'+menuRows();
     host.appendChild(o);
   }
   async function setTheme(k){
@@ -406,6 +411,7 @@
   document.addEventListener('click',function(e){
     var t=e.target&&e.target.closest?e.target:null;if(!t)return;
     if(t.closest('#chatTheme')){openThemePop();return;}
+    var mr=t.closest('[data-menu-btn]');if(mr&&mr.closest('#chatThemePop')){var ob=$(mr.getAttribute('data-menu-btn'));closeThemePop();if(ob)setTimeout(function(){ob.click();},0);return;}
     var sw=t.closest('[data-theme-k]');if(sw&&sw.closest('#chatThemePop')){setTheme(sw.getAttribute('data-theme-k'));return;}
     if($('chatThemePop')&&!t.closest('#chatThemePop'))closeThemePop();
   });
@@ -445,7 +451,7 @@
     else if(u&&st==='none'){txt='✉️ Invitation requise';nt="Envoie une invitation pour commencer la conversation.";}
     else if(u&&(st==='pending_in'||st==='declined_in')){txt='✉️ Invitation reçue';nt="Accepte l'invitation pour pouvoir répondre.";}
     else if(u&&st!=='accepted'){var k=await countMsgs(u);chat.rem=Math.max(0,PENDING_LIMIT-k);chat.remKind='pending';txt='⏳ Invitation non acceptée - '+Math.max(0,PENDING_LIMIT-k)+'/'+PENDING_LIMIT+' messages restants';nt="Tant que l'invitation n'est pas acceptée : "+PENDING_LIMIT+" messages maximum (ils ne comptent pas dans la limite quotidienne).";}
-    else if(NLJ.premium){txt='✅ Premium - messages écrits et vocaux illimités';nt='⭐ Premium : messages écrits et vocaux, sans limite.';}
+    else if(NLJ.premium){txt='';nt='';}
     else{var n=u?await countMsgs(u,todayISO()):0;if(u){chat.rem=Math.max(0,FREE_LIMIT-n);chat.remKind='free';}txt=(u&&FREE_LIMIT-n<=2?'⚠️ ':'')+'🎁 Gratuit - '+Math.max(0,FREE_LIMIT-n)+'/'+FREE_LIMIT+" messages restants aujourd'hui dans cette conversation";
       nt="Version gratuite : "+FREE_LIMIT+" messages par jour dans chaque conversation (remise à zéro chaque jour à minuit), sans numéro de téléphone ni autre coordonnée. Messages vocaux, photos, appels vidéo et échange de contacts réservés aux Premium ⭐";}
     el.textContent=txt;if(note)note.textContent=nt;
@@ -642,7 +648,7 @@
     var link='https://meet.jit.si/'+room+(nm?'#userInfo.displayName=%22'+encodeURIComponent(nm)+'%22':'');
     if(w)w.location.href=link;else showToast('📹 Appel envoyé : clique sur « Rejoindre » dans la conversation');
   }
-  (function(){var f=$('chatForm'),m=$('chatMic');if(f&&m&&!$('chatVideo')){var b=document.createElement('button');b.type='button';b.id='chatVideo';b.className=m.className;b.title='Appel vidéo (Premium)';b.textContent='📹';m.insertAdjacentElement('afterend',b);}})();
+  (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');if(hd&&rp&&!$('chatVideo')){var b=document.createElement('button');b.type='button';b.id='chatVideo';b.className='mg-hb';b.title='Appel vidéo (Premium)';b.setAttribute('aria-label','Appel vidéo');b.textContent='📹';hd.insertBefore(b,rp);}})();
   document.addEventListener('click',function(e){if(e.target&&e.target.id==='chatVideo')videoClick();});
 
   /* ===== Appel audio 1 à 1 (Premium) : même principe que la vidéo, mais sans caméra (Jitsi en mode audio seul) ===== */

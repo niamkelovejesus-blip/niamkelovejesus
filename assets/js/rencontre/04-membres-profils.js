@@ -371,7 +371,7 @@
   }
   function applyComposer(){
     var st=chat.current?invState(chat.current):'none',off=!chat.current||st==='none'||st==='pending_in'||st==='declined_in'||st==='blocked';
-    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';
+    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';var vb=$('chatVideo');if(vb)vb.style.display=chat.current?'':'none';var mo=$('chatMore');if(mo)mo.style.display=chat.current?'':'none';
     var inp=$('chatInput'),btn=document.querySelector('#chatForm .mg-send');
     if(inp){inp.disabled=off;inp.required=!off;inp.placeholder=off?(st==='blocked'?'Membre bloqué':st==='none'?'Envoie d\'abord une invitation…':'Accepte l\'invitation pour répondre…'):'Écris un message au nom de Jésus…';}
     if(btn)btn.disabled=off;
@@ -459,7 +459,7 @@
   function recUI(on,locked){
     var f=$('chatForm');if(!f)return;
     f.classList.toggle('recording',!!on);f.classList.toggle('locked',!!(on&&locked));
-    var h=$('chatRecHint');if(h){h.textContent=locked?'Enregistrement en cours…':'‹ Glisse pour annuler';h.style.opacity=1;}
+    var h=$('chatRecHint');if(h){h.textContent=locked?'Enregistrement…':'‹ Glisse pour annuler';h.style.opacity=1;}
     var t=$('chatRecTime');if(t&&!on)t.textContent='0:00';
     var m=$('chatMic');if(m){m.setAttribute('aria-label',locked?'Envoyer le message vocal':'Message vocal');}
   }
@@ -597,8 +597,28 @@
     if(w)w.location.href=link;else showToast('📞 Appel envoyé : clique sur « Rejoindre » dans la conversation');
   }
   (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
-    if(hd&&rp&&!$('chatCall')){var b=document.createElement('button');b.type='button';b.id='chatCall';b.className='mg-hb';b.title='Appel audio (Premium)';b.setAttribute('aria-label','Appel audio');b.style.display='none';b.textContent='📞';hd.insertBefore(b,rp);}})();
+    if(hd&&rp&&!$('chatCall')){var b=document.createElement('button');b.type='button';b.id='chatCall';b.className='mg-hb';b.title='Appel audio (Premium)';b.setAttribute('aria-label','Appel audio');b.style.display='none';b.textContent='📞';hd.insertBefore(b,rp);}
+    var v=$('chatVideo');if(hd&&rp&&v&&v.parentNode!==hd){v.classList.add('mg-hb');v.style.display='none';hd.insertBefore(v,rp);}   /* l'appel vidéo rejoint l'appel audio dans l'en-tête */
+  })();
   document.addEventListener('click',function(e){var t=e.target&&e.target.closest?e.target.closest('#chatCall'):null;if(t)audioCallClick();});
+
+  /* ===== Menu ⋮ de l'en-tête (petits écrans) : son, signaler, bloquer — pour laisser la place au nom et aux appels ===== */
+  (function(){
+    var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
+    if(!hd||!rp||$('chatMore'))return;
+    var mb=document.createElement('button');mb.type='button';mb.id='chatMore';mb.className='mg-hb';mb.textContent='⋮';mb.setAttribute('aria-label','Plus d\u2019options');mb.setAttribute('aria-haspopup','menu');mb.setAttribute('aria-expanded','false');
+    hd.insertBefore(mb,rp);
+    var menu=document.createElement('div');menu.id='chatMoreMenu';menu.setAttribute('role','menu');menu.hidden=true;hd.appendChild(menu);
+    function close(){menu.hidden=true;mb.setAttribute('aria-expanded','false');}
+    function build(){
+      var items=[['chatBell','🔔'],['chatReport','🚩'],['chatBlock','🚫']],h='';
+      items.forEach(function(it){var el=$(it[0]);if(!el)return;var lab=el.getAttribute('title')||el.getAttribute('aria-label')||'';h+='<button type="button" role="menuitem" data-more="'+it[0]+'">'+it[1]+' '+esc(lab)+'</button>';});
+      menu.innerHTML=h;
+    }
+    mb.addEventListener('click',function(e){e.stopPropagation();if(!menu.hidden){close();return;}build();menu.hidden=false;mb.setAttribute('aria-expanded','true');});
+    menu.addEventListener('click',function(e){var b=e.target.closest?e.target.closest('[data-more]'):null;if(!b)return;var el=$(b.getAttribute('data-more'));close();if(el)el.click();});
+    document.addEventListener('click',function(e){if(!menu.hidden&&!(e.target.closest&&e.target.closest('#chatMoreMenu')))close();});
+  })();
 
   /* ===== Photo dans le tchat (Premium) ===== */
   var PHOTO_MAX_MB=10,PHOTO_SIDE=1600;

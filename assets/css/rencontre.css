@@ -1011,3 +1011,38 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
 .mg-tp-b small{font-size:.66rem;color:#0f2a4a;font-weight:700;text-align:center;line-height:1.1}
 .mg-themenote span{display:inline-flex!important;align-items:center;gap:6px}
 .mg-sw{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 1px rgba(15,42,74,.25)}
+
+
+/* === v35 : la caméra 📹 est dans l'en-tête (à côté de 📞) ; la barre d'écriture retrouve toute sa largeur === */
+#chatPanel .mg-head #chatVideo{display:none;font-size:1.25rem!important;color:#fff!important;background:rgba(255,255,255,.14)!important;background-image:none!important;border:0!important;width:42px!important;height:42px!important;border-radius:50%;place-items:center;flex:none;cursor:pointer;transform:none;transition:background-color .15s,transform .15s}
+#chatPanel.th .mg-head #chatVideo{display:inline-grid}
+#chatPanel .mg-head #chatVideo:hover{background:rgba(255,255,255,.28)!important;transform:scale(1.06)}
+.msgr .chat-form input#chatInput{flex:1 1 0!important;min-width:0!important;width:auto!important;padding:14px 18px!important}
+#chatForm #chatPhoto{width:44px!important;height:44px!important;flex:none}
+@media(max-width:760px){
+  .msgr .chat-form{gap:6px!important;padding-left:8px!important;padding-right:8px!important}
+  #chatForm #chatMic,.mg-send{width:46px!important;height:46px!important;flex:none}
+  #chatForm #chatPhoto{width:40px!important;height:40px!important;background-size:22px 22px!important}
+  .msgr .chat-form input#chatInput{padding:12px 14px!important}
+}
+
+
+/* === v36 : en-tête compact sur téléphone (nom sur 1 ligne) ; 🔔 🚩 🚫 passent dans le menu ⋮ === */
+.mg-head>div{min-width:0;flex:1 1 auto}
+.mg-head h3,.mg-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mg-tp-menu{display:none;margin-top:10px;padding-top:8px;border-top:1px solid #eadfc8}
+.mg-tp-row{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;padding:11px 8px;border-radius:10px;font-size:.95rem;font-weight:700;color:#0f2a4a;text-align:left;cursor:pointer}
+.mg-tp-row:hover{background:#fdf6ea}.mg-tp-row span{font-size:1.15rem;width:24px;text-align:center}
+@media(max-width:760px){
+  #chatPanel .mg-head #chatBell,#chatPanel .mg-head #chatReport,#chatPanel .mg-head #chatBlock{display:none!important}
+  .mg-tp-menu{display:block}
+  .mg-head{padding:12px 10px!important;min-height:0!important;gap:8px!important}
+  .mg-head .mg-av,.mg-head #chatAv .mg-av{width:46px!important;height:46px!important}
+  .mg-head h3{font-size:1.1rem!important}
+  .mg-head small{font-size:.74rem!important}
+  #chatCall,#chatTheme,#chatPanel .mg-head #chatVideo{width:38px!important;height:38px!important;font-size:1.15rem!important}
+  #chatTheme{font-size:1.4rem!important}
+  .mg-head .mg-x2{width:36px!important;height:36px!important}
+  .mg-theme-pop{top:68px}
+  .msgr .chat-form input#chatInput::placeholder{font-size:.9rem}
+}

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-ZJ5Hh7B0KPQUDeF/QofYR6iMRIc4sNdbIVCArvrVmUo=' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-9HXO0M+GULA5wMC17g+x31zGrwyrYLZd0bcdHkSq8CI=' ; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://qxxhbfoqlreiqyshbpqp.supabase.co wss://qxxhbfoqlreiqyshbpqp.supabase.co https://translate.googleapis.com; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-I8UbF/MZZI6PsIkIYP0mjA9wRu0DLMcl/0tDy6XlMao=' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-9HXO0M+GULA5wMC17g+x31zGrwyrYLZd0bcdHkSq8CI=' ; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://qxxhbfoqlreiqyshbpqp.supabase.co wss://qxxhbfoqlreiqyshbpqp.supabase.co https://translate.googleapis.com; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light">
 <script>if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location.replace(window.self.location.href)}catch(e){}}</script>
@@ -280,12 +280,13 @@ const V = {};
 
 V.dashboard = async () => {
   const cnt = (t, f) => { const x = sb.from(t).select('*', { count: 'exact', head: true }); return q(f ? f(x) : x).then(r => r.count || 0).catch(() => 0); };
-  const [m, pend, pr, so, ve, je, pay, prof, rep, inv, past, evn, newm] = await Promise.all([
+  const [m, pend, pr, so, ve, je, pay, prof, rep, inv, past, evn, newm, pmem] = await Promise.all([
     cnt('profiles'), cnt('payments', x => x.eq('status', 'pending')), cnt('prayers', x => x.eq('kind', 'priere')), cnt('musiques'), cnt('prayers', x => x.eq('kind', 'verset')), cnt('jeux'),
     q(sb.from('payments').select('amount,currency,created_at').eq('status', 'validated')),
     q(sb.from('profiles').select('church').limit(2000)),
     cnt('reports'), cnt('conversation_invites', x => x.eq('status', 'pending')),
-    cnt('pasteurs'), cnt('evenements'), cnt('profiles', x => x.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString()))
+    cnt('pasteurs'), cnt('evenements'), cnt('profiles', x => x.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString())),
+    sb.rpc('admin_profiles').eq('status', 'pending').then(r => (r.data || []).length).catch(() => 0)
   ]);
   const rev = {}; pay.data.forEach(r => { const c = r.currency || 'FCFA'; rev[c] = (rev[c] || 0) + Number(r.amount || 0); });
   const revTxt = Object.keys(rev).length ? Object.entries(rev).map(([c, v]) => money(v, c)).join(' + ') : money(0);
@@ -316,7 +317,7 @@ V.dashboard = async () => {
 
   $('#main').innerHTML = head('Tableau de bord', 'Vue d\'ensemble de l\'activité et des revenus de la communauté.',
     `<div class="acts"><button class="p" data-t="songs">${ico('music')}Ajouter une musique</button><button data-t="verses">${ico('book')}Ajouter un verset</button><button data-t="games">${ico('game')}Ajouter un jeu</button><button data-t="pasteurs">${ico('church')}Ajouter un pasteur</button><button data-t="events">${ico('cal')}Ajouter un événement</button></div>`)
-    + `<div class="cards">${k('Membres', m)}${k('Nouveaux (7 jours)', newm)}${k('Pasteurs', past)}${k('Événements', evn)}${k('Paiements à traiter', pend)}${k('Revenus validés', esc(revTxt))}${k('Prières', pr)}${k('Musiques', so)}${k('Versets', ve)}${k('Jeux', je)}${k('Signalements', rep)}${k('Invitations en attente', inv)}</div>`
+    + `<div class="cards">${k('Membres', m)}${pmem ? `<a data-t="members" href="#members" style="text-decoration:none;color:inherit">${k('⏳ Membres en attente', pmem)}</a>` : ''}${k('Nouveaux (7 jours)', newm)}${k('Pasteurs', past)}${k('Événements', evn)}${k('Paiements à traiter', pend)}${k('Revenus validés', esc(revTxt))}${k('Prières', pr)}${k('Musiques', so)}${k('Versets', ve)}${k('Jeux', je)}${k('Signalements', rep)}${k('Invitations en attente', inv)}</div>`
     + `<div class="panels"><div class="panel"><h3>Revenus · 30 derniers jours (${esc(mainCur)})</h3>${chart}${multi ? '<p class="m" style="margin:8px 0 0;font-size:12px">Le graphique ne montre que la devise principale ; le total ci-dessus regroupe toutes les devises.</p>' : ''}</div><div class="panel"><h3>Répartition par église</h3>${donut}</div></div>`;
 };
 
@@ -1152,6 +1153,10 @@ function go(t) {
     const a = document.querySelector('#nav [data-t="payments"]');
     if (a && r.count) a.insertAdjacentHTML('beforeend', `<span class="badge">${r.count}</span>`);
   });
+  sb.rpc('admin_profiles').eq('status', 'pending').then(r => {
+    const n = (r.data || []).length, a = document.querySelector('#nav [data-t="members"]');
+    if (a && n) a.insertAdjacentHTML('beforeend', `<span class="badge">${n}</span>`);
+  });
   sb.from('reports').select('*', { count: 'exact', head: true }).then(r => {
     const a = document.querySelector('#nav [data-t="reports"]');
     if (a && r.count) a.insertAdjacentHTML('beforeend', `<span class="badge">${r.count}</span>`);
@@ -1231,6 +1236,6 @@ const startAdmin = () => boot().catch(e => { $('#app').classList.add('hide'); $(
 // Les outils (assets/js/admin/outils.js) démarrent l'admin eux-mêmes ; si ce fichier est absent, on démarre quand même au chargement.
 window.addEventListener('load', () => { if (!window.nljStarted) startAdmin(); });
 </script>
-<script src="assets/js/admin/outils.js?v=1"></script>
+<script src="assets/js/admin/outils.js?v=2"></script>
 </body>
 </html>

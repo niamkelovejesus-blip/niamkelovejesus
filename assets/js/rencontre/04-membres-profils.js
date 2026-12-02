@@ -117,7 +117,7 @@
   document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('#chatBlock,#chatReport');if(!t)return;if(t.id==='chatBlock')toggleBlock();else reportChat();});
   function todayISO(){var d=new Date();d.setUTCHours(0,0,0,0);return d.toISOString();}
   async function countMsgs(to,since){
-    try{var q=supabaseClient.from('messages').select('id',{count:'exact',head:true}).eq('sender_id',NLJ.user.id).eq('receiver_id',to).not('body','like','theme:%');if(since)q=q.gte('created_at',since);var r=await q;return r.error?0:(r.count||0);}catch(e){return 0;}
+    try{var q=supabaseClient.from('messages').select('id',{count:'exact',head:true}).eq('sender_id',NLJ.user.id).eq('receiver_id',to);if(since)q=q.gte('created_at',since);var r=await q;return r.error?0:(r.count||0);}catch(e){return 0;}
   }
   async function sendInvite(u){
     if(!(await profileComplete())){showToast('📸 Complète ton profil (prénom, âge et photo) avant d\'envoyer une invitation');try{var pr=document.getElementById('profil');if(pr)pr.scrollIntoView({behavior:'smooth'});}catch(e){}return;}
@@ -135,7 +135,10 @@
   function nameOf(uid){var p=profiles.find(function(x){return x.user_id===uid;});return p?p.name:'Membre';}
   function partnerOf(m){return m.sender_id===NLJ.user.id?m.receiver_id:m.sender_id;}
   function timeOf(m){try{return new Date(m.created_at).toLocaleString('fr-FR',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});}catch(e){return '';}}
-  async function loadMessages(){
+  /* une seule lecture à la fois : avant, sur réseau lent, les lectures s'empilaient toutes les 6 s et le site finissait par ramer puis planter */
+  var _lmP=null;
+  function loadMessages(){if(_lmP)return _lmP;_lmP=loadMessagesRaw().then(function(v){_lmP=null;return v;},function(){_lmP=null;});return _lmP;}
+  async function loadMessagesRaw(){
     await loadInvites();
     var cols='id,sender_id,receiver_id,body,created_at'+(chat.noRead?'':',read_at');
     var r=await supabaseClient.from('messages').select(cols).order('created_at',{ascending:true}).limit(1000);
@@ -160,7 +163,7 @@
   function lrKey(){return 'nlj_lastread_'+(NLJ.user?NLJ.user.id:'');}
   function lrGet(){try{return JSON.parse(localStorage.getItem(lrKey())||'{}');}catch(e){return {};}}
   function markRead(u){var r=lrGet(),had=chat.msgs.some(function(m){return m.sender_id===u&&isUnread(m,r);});r[u]=new Date().toISOString();try{localStorage.setItem(lrKey(),JSON.stringify(r));}catch(e){}if(had)sendRead(u);}
-  function isUnread(m,r){return !isTheme(m)&&m.receiver_id===NLJ.user.id&&new Date(m.created_at)>new Date(r[m.sender_id]||0);}
+  function isUnread(m,r){return m.receiver_id===NLJ.user.id&&new Date(m.created_at)>new Date(r[m.sender_id]||0);}
   function unreadOf(u){var r=lrGet();return chat.msgs.filter(function(m){return m.sender_id===u&&isUnread(m,r);}).length;}
   function updBadge(){var n=0;if(NLJ.user){var r=lrGet();n=chat.msgs.filter(function(m){return isUnread(m,r);}).length;Object.keys(chat.inv||{}).forEach(function(u){if(invState(u)==='pending_in')n++;});}
     document.querySelectorAll('.msg-badge').forEach(function(e){e.textContent=n>99?'99+':n;e.style.display=n?'':'none';});}
@@ -173,15 +176,15 @@
   function renderContacts(){
     var c=$('chatContacts'),list=contactList(),pn=$('chatPanel');
     pn.classList.toggle('prem',!!NLJ.premium);pn.classList.toggle('th',!!chat.current);
-    if(!list.length){c.innerHTML='<p class="mg-empty">Aucune conversation pour le moment.<br>Ouvre un profil et clique sur <b>💬 Écrire</b>.</p>';updBadge();return;}
-    c.innerHTML=list.map(function(u){
+    if(!list.length){c.__h=null;c.innerHTML='<p class="mg-empty">Aucune conversation pour le moment.<br>Ouvre un profil et clique sur <b>💬 Écrire</b>.</p>';updBadge();return;}
+    var html=list.map(function(u){
       var last=chat.msgs.filter(function(m){return partnerOf(m)===u;}).pop(),un=unreadOf(u);
       return '<div class="mg-ct'+(u===chat.current?' on':'')+(un?' un':'')+'" data-chat="'+esc(u)+'">'+avHtml(u)+'<div class="mg-ci"><b>'+esc(nameOf(u))+'</b><span>'+(last?(last.sender_id===NLJ.user.id?'Toi : ':'')+esc(previewOf(last)):invLabel(u))+'</span></div>'+(last?'<time>'+esc(shortT(last))+'</time>':'')+(un?'<i class="mg-dot">'+un+'</i>':'')+'</div>';
     }).join('');
+    if(c.__h!==html||c.firstChild!==c.__f){c.innerHTML=html;c.__h=html;c.__f=c.firstChild;}
     updBadge();
   }
   function renderMsgs(){
-    try{applyTheme();}catch(e){}
     var box=$('chatMessages');
     if(!chat.current){$('chatTitle').textContent='Messages';$('chatAv').innerHTML='<span class="mg-av">💬</span>';box.innerHTML='<div class="mg-empty big"><div>💬</div><b>Tes messages</b><p>Choisis une conversation, ou écris à un membre depuis sa carte de profil.</p></div>';return;}
     markRead(chat.current);renderContacts();
@@ -191,8 +194,35 @@
     if(st==='blocked'){box.innerHTML='<div class="mg-inv big"><div style="font-size:2.2rem">🚫</div><p><b>Tu as bloqué '+esc(nameOf(chat.current))+'</b></p><p style="margin-top:8px">Ce membre ne peut plus t\'écrire. Tu peux le débloquer avec le bouton ✅ en haut.</p></div>';applyComposer();return;}
     if(st==='none'){box.innerHTML='<div class="mg-inv big"><div style="font-size:2.2rem">✉️</div><p><b>Envoie d\'abord une invitation à '+esc(nameOf(chat.current))+'</b></p><p style="margin-top:8px">Si elle n\'est pas acceptée, tu pourras envoyer '+PENDING_LIMIT+' messages maximum. Si elle est acceptée : '+FREE_LIMIT+' messages par jour chacun.</p><button type="button" class="btn btn-gold" data-inv="send">✉️ Envoyer une invitation</button></div>';applyComposer();return;}
     var banner=st==='pending_in'||st==='declined_in'?'<div class="mg-inv"><b>'+esc(nameOf(chat.current))+'</b> t\'a envoyé une invitation.<br>Accepte pour pouvoir répondre.<br><button type="button" class="btn btn-gold btn-sm" data-inv="accept">✅ Accepter</button>'+(st==='pending_in'?'<button type="button" class="btn btn-outline btn-sm" data-inv="decline">Refuser</button>':'')+'</div>':st==='pending_out'||st==='declined_out'?'<div class="mg-inv">⏳ Invitation '+(st==='declined_out'?'refusée':'en attente')+' : <b>'+Math.max(0,PENDING_LIMIT-list.filter(function(m){return m.sender_id===NLJ.user.id;}).length)+'/'+PENDING_LIMIT+'</b> messages restants tant qu\'elle n\'est pas acceptée.</div>':'';
-    box.innerHTML=banner+(list.length?listHtml(list):'<div class="mg-empty big"><div>🙏</div><b>Dis bonjour à '+esc(nameOf(chat.current))+'</b><p>Écris le premier message, au nom de Jésus.</p></div>');
-    applyComposer();rtEnsure();if(chat.typing)setTypingUI();box.scrollTop=box.scrollHeight;hydrateVoice(box);hydratePhotos(box);
+    paintThread(box,banner,list,'<div class="mg-empty big"><div>🙏</div><b>Dis bonjour à '+esc(nameOf(chat.current))+'</b><p>Écris le premier message, au nom de Jésus.</p></div>');
+    applyComposer();rtEnsure();if(chat.typing)setTypingUI();
+  }
+  /* Rendu « intelligent » du fil : on n'ajoute que les nouveaux messages au lieu de tout reconstruire.
+     Avant, chaque événement (envoi, réception, ✓✓, rafraîchissement) effaçait puis recréait TOUTES les bulles :
+     d'où le clignotement des coches, les photos qui se rechargent et les vocaux coupés en pleine écoute. */
+  function paintThread(box,banner,list,emptyH){
+    var first=box.firstElementChild,wrap=first&&first.className==='mg-banwrap'?first:null;
+    var ids=list.map(function(m){return String(m.id);}),shown=box.__ids;
+    var near=box.scrollHeight-box.scrollTop-box.clientHeight<140;
+    var same=!!(wrap&&shown&&shown.length&&box.__cur===chat.current&&shown.length<=ids.length&&shown.every(function(id,i){return ids[i]===id;}));
+    if(!same){
+      box.innerHTML='<div class="mg-banwrap" style="display:contents">'+banner+'</div>'+(list.length?listHtml(list):emptyH);
+      box.__cur=chat.current;box.__ids=ids;box.__ban=banner;
+      box.__last=list.length?new Date(list[list.length-1].created_at).toDateString():'';
+      box.scrollTop=box.scrollHeight;hydrateVoice(box);hydratePhotos(box);return;
+    }
+    if(banner!==box.__ban){wrap.innerHTML=banner;box.__ban=banner;}
+    var add=list.slice(shown.length);
+    if(add.length){
+      var tb=box.querySelector('.mg-b.typing');if(tb)tb.remove();
+      var out='',last=box.__last,mine=false;
+      add.forEach(function(m){var d=new Date(m.created_at),k=d.toDateString();if(k!==last){last=k;out+='<div class="mg-day"><span>'+esc(dayLabel(d))+'</span></div>';}out+=bubbleHtml(m);if(m.sender_id===NLJ.user.id)mine=true;});
+      box.insertAdjacentHTML('beforeend',out);
+      box.__ids=ids;box.__last=last;
+      if(near||mine)box.scrollTop=box.scrollHeight;
+      hydrateVoice(box);hydratePhotos(box);
+    }
+    updateTicks();
   }
   async function deleteMsg(id){
     var m=chat.msgs.find(function(x){return String(x.id)===String(id);});
@@ -231,13 +261,12 @@
   (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
     if(hd&&rp&&!$('chatBell')){var b=document.createElement('button');b.type='button';b.id='chatBell';b.className='mg-hb';b.setAttribute('aria-label','Son des messages');hd.insertBefore(b,rp);
       b.addEventListener('click',function(){var on=soundOn();try{localStorage.setItem(SND_KEY,on?'0':'1');}catch(e){}bellSync();if(!on)ding('notif');});}
-    if(hd&&!$('chatTyping')){var s=document.createElement('span');s.id='chatTyping';s.className='mg-typing';s.innerHTML='<span class="mg-pen">\u270F\uFE0F</span> est en train d\u2019écrire…';var sb=$('chatSubtitle');if(sb&&sb.parentNode)sb.parentNode.appendChild(s);}
+    if(hd&&!$('chatTyping')){var s=document.createElement('span');s.id='chatTyping';s.className='mg-typing';s.textContent='est en train d\u2019écrire…';var sb=$('chatSubtitle');if(sb&&sb.parentNode)sb.parentNode.appendChild(s);}
     bellSync();})();
 
   /* notification d'un message reçu (son + bulle), une seule fois par message */
   function notifyIncoming(m){
     if(!m||!NLJ.user||m.receiver_id!==NLJ.user.id||notified[m.id])return;notified[m.id]=1;
-    if(isTheme(m)){try{showToast('🎨 '+nameOf(m.sender_id)+' a changé la couleur du tchat');}catch(e){}return;}
     var inThread=panelOpen()&&chat.current===m.sender_id&&!document.hidden;
     if(inThread){ding('in');return;}
     ding('notif');
@@ -269,9 +298,9 @@
     var hd=document.querySelector('#chatPanel .mg-head'),box=$('chatMessages');if(!hd||!box)return;
     var on=!!chat.typing&&!!chat.current;hd.classList.toggle('typing',on);
     var tb=box.querySelector('.mg-b.typing');
-    if(on&&!tb){var near=box.scrollHeight-box.scrollTop-box.clientHeight<120;tb=document.createElement('div');tb.className='mg-b them typing';tb.innerHTML='<em class="mg-pen">\u270F\uFE0F</em><i class="mg-squig"></i><b class="mg-spk">\u2728</b>';box.appendChild(tb);if(near)box.scrollTop=box.scrollHeight;}
+    if(on&&!tb){var near=box.scrollHeight-box.scrollTop-box.clientHeight<120;tb=document.createElement('div');tb.className='mg-b them typing';tb.innerHTML='<span></span><span></span><span></span>';box.appendChild(tb);if(near)box.scrollTop=box.scrollHeight;}
     else if(!on&&tb)tb.remove();
-    var cts=document.querySelectorAll('.mg-ct[data-chat]');cts.forEach(function(c){var u=c.getAttribute('data-chat'),sp=c.querySelector('.mg-ci span');if(!sp)return;if(on&&u===chat.current){if(!sp.getAttribute('data-keep'))sp.setAttribute('data-keep',sp.textContent);sp.innerHTML='<span class="mg-pen">\u270F\uFE0F</span> écrit…';sp.classList.add('wr');}else if(sp.getAttribute('data-keep')){sp.textContent=sp.getAttribute('data-keep');sp.removeAttribute('data-keep');sp.classList.remove('wr');}});
+    var cts=document.querySelectorAll('.mg-ct[data-chat]');cts.forEach(function(c){var u=c.getAttribute('data-chat'),sp=c.querySelector('.mg-ci span');if(!sp)return;if(on&&u===chat.current){if(!sp.getAttribute('data-keep'))sp.setAttribute('data-keep',sp.textContent);sp.textContent='écrit…';sp.classList.add('wr');}else if(sp.getAttribute('data-keep')){sp.textContent=sp.getAttribute('data-keep');sp.removeAttribute('data-keep');sp.classList.remove('wr');}});
   }
   function sendTyping(){
     if(!chat.current||!NLJ.user)return;var now=Date.now();if(now-lastTypSent<2500)return;
@@ -298,12 +327,14 @@
     box.querySelectorAll('.mg-b.me[data-mid]').forEach(function(el){
       var m=chat.msgs.find(function(x){return String(x.id)===el.getAttribute('data-mid');});if(!m)return;
       var tk=el.querySelector('.mg-tk');if(!tk)return;var rd=isReadMsg(m);
-      tk.classList.toggle('rd',rd);tk.textContent=rd?'✓✓':'✓';tk.title=rd?'Lu':'Envoyé';
+      if(tk.classList.contains('rd')===rd)return;tk.classList.toggle('rd',rd);tk.textContent=rd?'✓✓':'✓';tk.title=rd?'Lu':'Envoyé';tk.setAttribute('aria-label',tk.title);
     });
   }
   function sendRead(u){
     if(!NLJ.user||document.hidden)return;var at=new Date().toISOString();
-    rtEnsure();rtSend('read',{from:NLJ.user.id,at:at});
+    var lastIn=chat.msgs.filter(function(m){return m.sender_id===u&&m.receiver_id===NLJ.user.id;}).pop();
+    if(sendRead._t&&Date.now()-sendRead._t<1500&&sendRead._u===u)return;sendRead._t=Date.now();sendRead._u=u;   /* anti-rafale */
+    rtEnsure();rtSend('read',{from:NLJ.user.id,at:lastIn?lastIn.created_at:at});
     if(!chat.noRead){
       try{supabaseClient.from('messages').update({read_at:at}).eq('receiver_id',NLJ.user.id).eq('sender_id',u).is('read_at',null).then(function(r){if(r&&r.error&&/read_at|column|42703|PGRST204/i.test((r.error.message||'')+(r.error.code||'')))chat.noRead=true;});}catch(e){}
     }
@@ -331,14 +362,14 @@
   }
   function listHtml(list){
     var out='',last='';
-    list.forEach(function(m){var d=new Date(m.created_at),k=d.toDateString();if(k!==last){last=k;out+='<div class="mg-day"><span>'+esc(dayLabel(d))+'</span></div>';}out+=isTheme(m)?themeNote(m):bubbleHtml(m);});
+    list.forEach(function(m){var d=new Date(m.created_at),k=d.toDateString();if(k!==last){last=k;out+='<div class="mg-day"><span>'+esc(dayLabel(d))+'</span></div>';}out+=bubbleHtml(m);});
     return out;
   }
   function panelOpen(){var p=$('chatPanel');return p&&!p.classList.contains('hidden');}
   function stopLive(){if(chat.timer){clearInterval(chat.timer);chat.timer=null;}if(chat.channel){try{supabaseClient.removeChannel(chat.channel);}catch(e){}chat.channel=null;}rtStop();chat.typing=false;}
   function startLive(){
     stopLive();
-    chat.timer=setInterval(async function(){if(!panelOpen()||document.hidden)return;var n=chat.msgs.length;await loadMessages();if(chat.msgs.length!==n){renderContacts();renderMsgs();}else updateTicks();},6000);
+    chat.timer=setInterval(async function(){if(!panelOpen()||document.hidden)return;var n=chat.msgs.length;await loadMessages();if(chat.msgs.length!==n){renderContacts();renderMsgs();}else updateTicks();},10000);
     try{
       chat.channel=supabaseClient.channel('nlj-messages').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},function(p){
         var m=p.new;if(!m||chat.msgs.some(function(x){return x.id===m.id;}))return;
@@ -350,72 +381,6 @@
     }catch(e){}
     rtEnsure();
   }
-  /* ===== Couleur de la discussion (v34) : bouton ⋮ en haut, la couleur choisie s'applique aussi chez l'autre personne =====
-     La couleur est enregistrée comme un petit message spécial « theme:xxx » dans la conversation (aucune table à créer).
-     La couleur en vigueur = le dernier « theme: » de la conversation, quel que soit celui qui l'a envoyé. */
-  var THEMES=[
-    {k:'nuit',n:'Bleu nuit',a:'#0f2a4a',b:'#1e4d86'},
-    {k:'foret',n:'Vert forêt',a:'#0b4d33',b:'#168a5c'},
-    {k:'violet',n:'Violet',a:'#4b2179',b:'#7a45b8'},
-    {k:'bordeaux',n:'Bordeaux',a:'#6e1531',b:'#a8284f'},
-    {k:'rose',n:'Rose',a:'#9c1a5c',b:'#d6387f'},
-    {k:'chocolat',n:'Chocolat',a:'#4a2f17',b:'#7d5330'},
-    {k:'orange',n:'Orange',a:'#a8470a',b:'#e07a1f'}
-  ];
-  function isTheme(m){return !!m&&typeof m.body==='string'&&m.body.indexOf('theme:')===0;}
-  function themeBy(k){for(var i=0;i<THEMES.length;i++)if(THEMES[i].k===k)return THEMES[i];return null;}
-  function themeKey(u){
-    var k='nuit';if(!u)return k;
-    chat.msgs.forEach(function(m){if(isTheme(m)&&partnerOf(m)===u){var t=themeBy(m.body.slice(6));if(t)k=t.k;}});
-    return k;
-  }
-  function applyTheme(){
-    var host=document.querySelector('#chatPanel .msgr');if(!host)return;
-    var t=themeBy(themeKey(chat.current))||THEMES[0];
-    host.setAttribute('data-theme',t.k);host.style.setProperty('--tA',t.a);host.style.setProperty('--tB',t.b);
-    var pop=$('chatThemePop');if(pop){pop.querySelectorAll('[data-theme-k]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-theme-k')===t.k);});}
-  }
-  function themeNote(m){
-    var t=themeBy(m.body.slice(6));if(!t)return '';
-    var who=m.sender_id===NLJ.user.id?'Tu as':esc(nameOf(m.sender_id))+' a';
-    return '<div class="mg-day mg-themenote"><span><i class="mg-sw" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></i> '+who+' choisi la couleur « '+esc(t.n)+' »</span></div>';
-  }
-  function menuRows(){
-    var ids=['chatBell','chatReport','chatBlock'],out='';
-    ids.forEach(function(id){var el=$(id);if(!el)return;var ic=id==='chatReport'?'🚩':(el.textContent||'•');out+='<button type="button" class="mg-tp-row" data-menu-btn="'+id+'"><span>'+esc(ic)+'</span> '+esc(el.title||el.getAttribute('aria-label')||'')+'</button>';});
-    return out?'<div class="mg-tp-menu">'+out+'</div>':'';
-  }
-  function closeThemePop(){var p=$('chatThemePop');if(p)p.remove();}
-  function openThemePop(){
-    if(!chat.current){return;}
-    if($('chatThemePop')){closeThemePop();return;}
-    var host=document.querySelector('#chatPanel .msgr');if(!host)return;
-    var cur=themeKey(chat.current),o=document.createElement('div');o.id='chatThemePop';o.className='mg-theme-pop';o.setAttribute('role','dialog');o.setAttribute('aria-label','Couleur de la discussion');
-    o.innerHTML='<p class="mg-tp-t">🎨 Couleur de la discussion</p><p class="mg-tp-s">'+esc(nameOf(chat.current))+' verra la même couleur.</p><div class="mg-tp-g">'+
-      THEMES.map(function(t){return '<button type="button" class="mg-tp-b'+(t.k===cur?' on':'')+'" data-theme-k="'+t.k+'" aria-label="'+esc(t.n)+'"><span class="mg-tp-c" style="background:linear-gradient(145deg,'+t.a+','+t.b+')"></span><small>'+esc(t.n)+'</small></button>';}).join('')+'</div>'+menuRows();
-    host.appendChild(o);
-  }
-  async function setTheme(k){
-    var t=themeBy(k);if(!t||!chat.current||!NLJ.user)return;
-    closeThemePop();
-    if(themeKey(chat.current)===k){return;}
-    if(invState(chat.current)!=='accepted'){showToast('✉️ La couleur se change quand l\'invitation est acceptée');return;}
-    var r=await supabaseClient.from('messages').insert([{sender_id:NLJ.user.id,receiver_id:chat.current,body:'theme:'+k}]).select('id,sender_id,receiver_id,body,created_at').single();
-    if(r.error||!r.data){console.error('theme:',r.error);showToast('❌ Couleur non changée : '+((r.error&&r.error.message)||'réessaie'));return;}
-    if(!chat.msgs.some(function(x){return x.id===r.data.id;}))chat.msgs.push(r.data);
-    renderContacts();renderMsgs();
-    showToast('🎨 Couleur « '+t.n+' » : '+nameOf(chat.current)+' la voit aussi');
-  }
-  (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
-    if(hd&&rp&&!$('chatTheme')){var b=document.createElement('button');b.type='button';b.id='chatTheme';b.className='mg-hb';b.title='Couleur de la discussion';b.setAttribute('aria-label','Couleur de la discussion');b.setAttribute('aria-haspopup','dialog');b.textContent='⋮';hd.insertBefore(b,rp);}})();
-  document.addEventListener('click',function(e){
-    var t=e.target&&e.target.closest?e.target:null;if(!t)return;
-    if(t.closest('#chatTheme')){openThemePop();return;}
-    var mr=t.closest('[data-menu-btn]');if(mr&&mr.closest('#chatThemePop')){var ob=$(mr.getAttribute('data-menu-btn'));closeThemePop();if(ob)setTimeout(function(){ob.click();},0);return;}
-    var sw=t.closest('[data-theme-k]');if(sw&&sw.closest('#chatThemePop')){setTheme(sw.getAttribute('data-theme-k'));return;}
-    if($('chatThemePop')&&!t.closest('#chatThemePop'))closeThemePop();
-  });
-
   function lockUI(){
     var p=$('chatPanel');p.classList.remove('hidden');
     $('chatTitle').textContent='💳 Tchat réservé aux abonnés en Jésus';
@@ -451,7 +416,7 @@
     else if(u&&st==='none'){txt='✉️ Invitation requise';nt="Envoie une invitation pour commencer la conversation.";}
     else if(u&&(st==='pending_in'||st==='declined_in')){txt='✉️ Invitation reçue';nt="Accepte l'invitation pour pouvoir répondre.";}
     else if(u&&st!=='accepted'){var k=await countMsgs(u);chat.rem=Math.max(0,PENDING_LIMIT-k);chat.remKind='pending';txt='⏳ Invitation non acceptée - '+Math.max(0,PENDING_LIMIT-k)+'/'+PENDING_LIMIT+' messages restants';nt="Tant que l'invitation n'est pas acceptée : "+PENDING_LIMIT+" messages maximum (ils ne comptent pas dans la limite quotidienne).";}
-    else if(NLJ.premium){txt='';nt='';}
+    else if(NLJ.premium){txt='✅ Premium - messages écrits et vocaux illimités';nt='⭐ Premium : messages écrits et vocaux, sans limite.';}
     else{var n=u?await countMsgs(u,todayISO()):0;if(u){chat.rem=Math.max(0,FREE_LIMIT-n);chat.remKind='free';}txt=(u&&FREE_LIMIT-n<=2?'⚠️ ':'')+'🎁 Gratuit - '+Math.max(0,FREE_LIMIT-n)+'/'+FREE_LIMIT+" messages restants aujourd'hui dans cette conversation";
       nt="Version gratuite : "+FREE_LIMIT+" messages par jour dans chaque conversation (remise à zéro chaque jour à minuit), sans numéro de téléphone ni autre coordonnée. Messages vocaux, photos, appels vidéo et échange de contacts réservés aux Premium ⭐";}
     el.textContent=txt;if(note)note.textContent=nt;
@@ -497,9 +462,9 @@
     return '<div class="vp"><button type="button" class="vp-btn" aria-label="Écouter le message vocal"></button><div class="vp-mid"><div class="vp-bars" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">'+waveBars(path)+'</div><div class="vp-row"><span class="vp-time">0:00</span><button type="button" class="vp-spd" aria-label="Vitesse de lecture">1×</button></div></div><audio hidden preload="metadata" data-voice="'+esc(path)+'"></audio></div>';
   }
   function isPhoto(m){return typeof m.body==='string'&&m.body.indexOf('photo:')===0;}
-  function previewOf(m){var b=String(m.body);return isTheme(m)?'🎨 Couleur du tchat':isVoice(m)?'🎤 Message vocal':isPhoto(m)?'📷 Photo':b.indexOf(AUDIO_PRE)===0?'📞 Appel audio':b.indexOf(CALL_PRE)===0?'📹 Appel vidéo':b.substring(0,28);}
+  function previewOf(m){var b=String(m.body);return isVoice(m)?'🎤 Message vocal':isPhoto(m)?'📷 Photo':b.indexOf(AUDIO_PRE)===0?'📞 Appel audio':b.indexOf(CALL_PRE)===0?'📹 Appel vidéo':b.substring(0,28);}
   async function hydrateVoice(box){
-    var els=box.querySelectorAll('audio[data-voice]');
+    var els=box.querySelectorAll('audio[data-voice]:not([src])');
     for(var i=0;i<els.length;i++){
       try{var s=await supabaseClient.storage.from('voice').createSignedUrl(els[i].getAttribute('data-voice'),3600);if(s&&s.data&&s.data.signedUrl)els[i].src=s.data.signedUrl;else if(s&&s.error){var host=els[i].closest('.vp')||els[i];if(host.parentNode){var em=document.createElement('em');em.style.opacity='.75';em.textContent=VOICE_GONE;host.parentNode.replaceChild(em,host);}}}catch(e){}
     }
@@ -517,12 +482,80 @@
   var rec=null,VOICE_MIN_MS=1000,VOICE_MAX_S=120,TAP_MS=350,CANCEL_PX=90,LOCK_PX=70;
   function isRtl(){try{return getComputedStyle(document.documentElement).direction==='rtl';}catch(e){return false;}}
   function fmtT(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
-  function voiceGate(){
+  function voiceGate(skipMedia){
     if(!NLJ.user||!chat.current){showToast("Choisis d'abord une conversation");return false;}
     if(!NLJ.premium){showToast('🎤 Les messages vocaux sont réservés aux membres Premium ⭐');return false;}
     if(invState(chat.current)!=='accepted'){showToast('✉️ Invitation acceptée requise pour les vocaux');return false;}
-    if(!navigator.mediaDevices||!window.MediaRecorder){showToast("Enregistrement vocal non pris en charge par ce navigateur");return false;}
+    if(!skipMedia&&(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder)){micSheet('unsupported');return false;}
     return true;
+  }
+  /* ===== Aide micro =====
+     Impossible de « contourner » l'autorisation du micro : c'est le navigateur qui décide, pour protéger la vie privée.
+     On fait donc deux choses : (1) expliquer pas à pas, avec les bons gestes selon le téléphone ; (2) proposer un PLAN B
+     qui n'a besoin d'AUCUNE autorisation : enregistrer avec l'application dictaphone du téléphone, puis envoyer le fichier. */
+  var UA=navigator.userAgent||'';
+  function isIOS(){return /iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+  function isAndroid(){return /Android/i.test(UA);}
+  function inAppBrowser(){return /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|MicroMessenger|Snapchat|Twitter|GSA\/|; wv\)/i.test(UA);}
+  function micSheet(kind){
+    var host=document.querySelector('#chatPanel .msgr')||document.body;
+    var old=host.querySelector('.mg-sheet.mic');if(old)old.remove();
+    var T={
+      denied:['🎤 Le micro est bloqué','Ton téléphone a refusé le micro. Ce n\u2019est pas grave, on le réactive en 20 secondes :'],
+      inapp:['🎤 Ouvre le site dans ton navigateur','Tu es dans le navigateur intégré d\u2019une application (Facebook, WhatsApp, TikTok…). Il bloque le micro.'],
+      nomic:['🎤 Aucun micro trouvé','Ton appareil ne trouve pas de micro. Vérifie qu\u2019il n\u2019est pas débranché ou coupé.'],
+      busy:['🎤 Le micro est déjà utilisé','Ferme les autres applications qui utilisent le micro (appel, enregistreur…) puis réessaie.'],
+      unsupported:['🎤 Enregistrement non disponible ici','Ce navigateur ne permet pas d\u2019enregistrer directement dans le site.']
+    }[kind]||['🎤 Micro indisponible',''];
+    var steps='';
+    if(kind==='denied'){
+      steps=isIOS()
+        ?'<ol><li>Touche <b>aA</b> (ou le cadenas) à gauche de l\u2019adresse</li><li>Touche <b>Réglages du site web</b></li><li>À côté de <b>Micro</b>, choisis <b>Autoriser</b></li><li>Reviens ici et touche « Réessayer »</li></ol>'
+        :isAndroid()
+        ?'<ol><li>Touche le <b>cadenas 🔒</b> à gauche de l\u2019adresse</li><li>Touche <b>Autorisations</b> puis <b>Micro</b></li><li>Choisis <b>Autoriser</b></li><li>Reviens ici et touche « Réessayer »</li></ol>'
+        :'<ol><li>Clique sur le <b>cadenas 🔒</b> à gauche de l\u2019adresse</li><li>À côté de <b>Micro</b>, choisis <b>Autoriser</b></li><li>Recharge la page puis réessaie</li></ol>';
+    }else if(kind==='inapp'){
+      steps='<ol><li>Touche les <b>trois points ⋮</b> (ou « … ») en haut ou en bas</li><li>Choisis <b>« Ouvrir dans Chrome »</b> ou <b>« Ouvrir dans Safari »</b></li><li>Reviens au tchat et réessaie</li></ol>';
+    }
+    var o=document.createElement('div');o.className='mg-sheet mic';
+    o.innerHTML='<div class="mg-sheet-c" role="dialog" aria-modal="true" style="text-align:left"><p style="text-align:center">'+esc(T[0])+'</p><div style="font-size:.92rem;color:#3b4a54;line-height:1.4">'+esc(T[1])+'</div><div class="mic-steps" style="font-size:.92rem;color:#111b21;line-height:1.5">'+steps+'</div>'
+      +(kind==='nomic'||kind==='busy'||kind==='denied'||kind==='unsupported'?'<button type="button" class="mg-sn" data-mic="retry" style="background:#0f2a4a;color:#fff">🔄 Réessayer</button>':'')
+      +'<button type="button" class="mg-sn" data-mic="file" style="background:#d9a441;color:#1f1608">📱 Plan B : enregistrer avec mon téléphone</button>'
+      +'<small style="text-align:center;color:#667781">Plan B : le dictaphone du téléphone s\u2019ouvre, tu enregistres, et le vocal est envoyé. Aucune autorisation nécessaire.</small>'
+      +'<button type="button" class="mg-sn" data-mic="close">Fermer</button></div>';
+    o.addEventListener('click',function(e){
+      var a=e.target&&e.target.getAttribute&&e.target.getAttribute('data-mic');
+      if(e.target===o||a==='close'){o.remove();return;}
+      if(a==='retry'){o.remove();recStart(null,true);return;}
+      if(a==='file'){pickVoiceFile();o.remove();}
+    });
+    host.appendChild(o);
+  }
+  var VMIME={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',webm:'audio/webm',wav:'audio/wav','3gp':'audio/3gpp',amr:'audio/amr',mp4:'audio/mp4',caf:'audio/x-caf'};
+  var VEXT={'audio/mpeg':'mp3','audio/mp3':'mp3','audio/mp4':'m4a','audio/x-m4a':'m4a','audio/m4a':'m4a','audio/aac':'aac','audio/ogg':'ogg','audio/webm':'webm','audio/wav':'wav','audio/x-wav':'wav','audio/3gpp':'3gp','audio/amr':'amr','audio/x-caf':'caf'};
+  function pickVoiceFile(){
+    if(!voiceGate(true))return;
+    var f=$('chatVoiceFile');
+    if(!f){f=document.createElement('input');f.type='file';f.id='chatVoiceFile';f.accept='audio/*';f.setAttribute('capture','');f.hidden=true;document.body.appendChild(f);f.addEventListener('change',onVoiceFile);}
+    f.value='';f.click();
+  }
+  async function onVoiceFile(){
+    var f=this.files&&this.files[0];if(!f)return;
+    var to=chat.current;if(!NLJ.user||!to||!voiceGate(true))return;
+    if(f.size>12*1024*1024){showToast('🎤 Fichier trop lourd (12 Mo maximum)');return;}
+    var nm=String(f.name||'').toLowerCase(),mm=nm.match(/\.([a-z0-9]{2,4})$/),ex=mm?mm[1]:'';
+    var type=String(f.type||'').split(';')[0].replace(/^video\//,'audio/');
+    if(type.indexOf('audio/')!==0)type=VMIME[ex]||'';
+    if(!type){showToast('🎤 Choisis un fichier audio (vocal ou enregistrement)');return;}
+    var ext=VEXT[type]||(VMIME[ex]?ex:'m4a');
+    var path=NLJ.user.id+'/'+Date.now()+'.'+ext;
+    showToast('🎤 Envoi du message vocal…');
+    var up=await supabaseClient.storage.from('voice').upload(path,f,{contentType:type});
+    if(up.error){showToast('❌ Envoi vocal impossible : '+((up.error&&up.error.message)||'serveur'));return;}
+    var r=await supabaseClient.from('messages').insert([{sender_id:NLJ.user.id,receiver_id:to,body:'voice:'+path}]).select('id,sender_id,receiver_id,body,created_at').single();
+    if(r.error||!r.data){showToast('❌ Message vocal non envoyé : '+((r.error&&r.error.message)||''));return;}
+    if(!chat.msgs.some(function(x){return x.id===r.data.id;}))chat.msgs.push(r.data);
+    renderContacts();renderMsgs();
   }
   function recUI(on,locked){
     var f=$('chatForm');if(!f)return;
@@ -583,8 +616,17 @@
     rec=my;
     if(pe){try{$('chatMic').setPointerCapture(pe.pointerId);}catch(e){}}
     var stream;
-    try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}
-    catch(e){if(rec===my){rec=null;recUI(false);}showToast("🎤 Autorise le micro pour envoyer un message vocal");return;}
+    try{
+      var seen=false;try{seen=localStorage.getItem('nlj_mic_hint')==='1';}catch(x){}
+      if(!seen){showToast('🎤 Quand ton téléphone demande, appuie sur « Autoriser »');try{localStorage.setItem('nlj_mic_hint','1');}catch(x){}}
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    }
+    catch(e){
+      if(rec===my){rec=null;recUI(false);}
+      var nm=(e&&e.name)||'';
+      micSheet(nm==='NotFoundError'||nm==='OverconstrainedError'?'nomic':nm==='NotReadableError'||nm==='AbortError'?'busy':inAppBrowser()?'inapp':'denied');
+      return;
+    }
     if(rec!==my){stream.getTracks().forEach(function(t){t.stop();});return;}   /* annulé entre-temps */
     /* si le doigt a déjà été levé (ex. fenêtre d'autorisation du micro), on passe en mode verrouillé */
     recBegin(stream,my,keyboard||my.released);
@@ -648,7 +690,7 @@
     var link='https://meet.jit.si/'+room+(nm?'#userInfo.displayName=%22'+encodeURIComponent(nm)+'%22':'');
     if(w)w.location.href=link;else showToast('📹 Appel envoyé : clique sur « Rejoindre » dans la conversation');
   }
-  (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');if(hd&&rp&&!$('chatVideo')){var b=document.createElement('button');b.type='button';b.id='chatVideo';b.className='mg-hb';b.title='Appel vidéo (Premium)';b.setAttribute('aria-label','Appel vidéo');b.textContent='📹';hd.insertBefore(b,rp);}})();
+  (function(){var f=$('chatForm'),m=$('chatMic');if(f&&m&&!$('chatVideo')){var b=document.createElement('button');b.type='button';b.id='chatVideo';b.className=m.className;b.title='Appel vidéo (Premium)';b.textContent='📹';m.insertAdjacentElement('afterend',b);}})();
   document.addEventListener('click',function(e){if(e.target&&e.target.id==='chatVideo')videoClick();});
 
   /* ===== Appel audio 1 à 1 (Premium) : même principe que la vidéo, mais sans caméra (Jitsi en mode audio seul) ===== */
@@ -811,34 +853,46 @@
     if(!requireLogin('Connecte-toi pour tchater en Jésus'))return;
     if(!NLJ.premium){await refreshPremium();notify();renderAuth();}
     if(uid&&uid===NLJ.user.id){showToast("C'est ton propre profil 🙂");return;}
+    var inpD=$('chatInput');chat.drafts=chat.drafts||{};
+    if(inpD&&chat.current&&chat.current!==(uid||null)){if(inpD.value.trim())chat.drafts[chat.current]=inpD.value;else delete chat.drafts[chat.current];}   /* le texte en cours reste dans SA conversation */
+    var changed=chat.current!==(uid||null);
     chat.current=uid||null;
+    if(inpD&&changed)inpD.value=(uid&&chat.drafts[uid])||'';
     var p=$('chatPanel');p.classList.remove('hidden');
     $('chatTitle').textContent=uid?nameOf(uid)+' en Jésus':'Mes messages';
-    setSub();
-    await loadMessages();renderContacts();renderMsgs();startLive();
+    setSub();renderMsgs();   /* on affiche tout de suite la bonne conversation (plus de vieux messages pendant le chargement) */
+    await loadMessages();if(chat.current!==(uid||null))return;renderContacts();renderMsgs();startLive();
     /* fenêtre plein écran : pas de défilement de la page derrière */
   };
   window.closeChatPanel=function(){var p=$('chatPanel');if(p)p.classList.add('hidden');stopLive();};
   $('chatContacts').addEventListener('click',function(e){var d=e.target.closest('[data-chat]');if(d)openChat(d.getAttribute('data-chat'));});
   $('chatBack').addEventListener('click',function(){chat.current=null;chat.typing=false;rtStop();setTypingUI();renderContacts();renderMsgs();});
-  $('chatForm').addEventListener('submit',async function(e){
+  async function sendCore(e){
     e.preventDefault();e.stopImmediatePropagation();
     var inp=$('chatInput'),v=inp.value.trim();
     if(!v||!chat.current||!NLJ.user)return;
+    var to=chat.current;   /* le destinataire est figé : si on change de conversation pendant l'envoi, le message va bien à la bonne personne */
     if(v.length>1000){showToast('Message trop long (1000 caractères maximum)');return;}
     if(v.toLowerCase().indexOf('voice:')===0){showToast('Message invalide');return;}
-    var st=invState(chat.current);
+    var st=invState(to);
     if(st==='none'){showToast('✉️ Envoie d\'abord une invitation à ce membre');return;}
     if(st==='pending_in'||st==='declined_in'){showToast('✉️ Accepte d\'abord son invitation pour répondre');return;}
     if(!NLJ.premium&&contactCheck(v)){showToast('🚫 Numéros de téléphone et autres coordonnées interdits en version gratuite. Passe en Premium ⭐');return;}
-    if(st!=='accepted'){if(await countMsgs(chat.current)>=PENDING_LIMIT){showToast('✉️ Invitation non acceptée : '+PENDING_LIMIT+' messages maximum');return;}}
-    else if(!NLJ.premium&&await countMsgs(chat.current,todayISO())>=FREE_LIMIT){showToast('🎁 Limite de '+FREE_LIMIT+' messages par jour dans cette conversation. Remise à zéro à minuit.');return;}
-    var r=await supabaseClient.from('messages').insert([{sender_id:NLJ.user.id,receiver_id:chat.current,body:v}]).select('id,sender_id,receiver_id,body,created_at').single();
-    if(r.error||!r.data){console.error('messages (envoi):',r.error);var em=(r.error&&r.error.message)||'',cd=(r.error&&r.error.code)||'',why;if(/nlj_blocked/.test(em))why="ce membre ne peut pas recevoir tes messages";else if(/nlj_invite_required/.test(em))why="invitation requise";else if(/nlj_accept_required/.test(em))why="accepte d'abord l'invitation";else if(/nlj_pending_limit/.test(em))why="invitation non acceptée : "+PENDING_LIMIT+" messages maximum";else if(/nlj_daily_limit/.test(em))why="limite de "+FREE_LIMIT+" messages par jour atteinte dans cette conversation";else if(cd==='23503')why="ce membre n'a pas de compte valide";else if(cd==='42501'||/row-level security/i.test(em))why=NLJ.premium?"envoi refusé par la base de données (droits à vérifier)":"limite quotidienne atteinte, coordonnées interdites ou droits refusés";else why=em||'erreur inconnue';showToast('❌ Message non envoyé : '+why);return;}
-    inp.value='';ding('sent');
+    if(st!=='accepted'){if(await countMsgs(to)>=PENDING_LIMIT){showToast('✉️ Invitation non acceptée : '+PENDING_LIMIT+' messages maximum');return;}}
+    else if(!NLJ.premium&&await countMsgs(to,todayISO())>=FREE_LIMIT){showToast('🎁 Limite de '+FREE_LIMIT+' messages par jour dans cette conversation. Remise à zéro à minuit.');return;}
+    inp.value='';if(chat.drafts)delete chat.drafts[to];
+    var r;try{r=await supabaseClient.from('messages').insert([{sender_id:NLJ.user.id,receiver_id:to,body:v}]).select('id,sender_id,receiver_id,body,created_at').single();}catch(x){r={error:x};}
+    if(r.error||!r.data){if(chat.current===to&&!inp.value)inp.value=v;else{chat.drafts=chat.drafts||{};chat.drafts[to]=v;}console.error('messages (envoi):',r.error);var em=(r.error&&r.error.message)||'',cd=(r.error&&r.error.code)||'',why;if(/nlj_blocked/.test(em))why="ce membre ne peut pas recevoir tes messages";else if(/nlj_invite_required/.test(em))why="invitation requise";else if(/nlj_accept_required/.test(em))why="accepte d'abord l'invitation";else if(/nlj_pending_limit/.test(em))why="invitation non acceptée : "+PENDING_LIMIT+" messages maximum";else if(/nlj_daily_limit/.test(em))why="limite de "+FREE_LIMIT+" messages par jour atteinte dans cette conversation";else if(cd==='23503')why="ce membre n'a pas de compte valide";else if(cd==='42501'||/row-level security/i.test(em))why=NLJ.premium?"envoi refusé par la base de données (droits à vérifier)":"limite quotidienne atteinte, coordonnées interdites ou droits refusés";else why=em||'erreur inconnue';showToast('❌ Message non envoyé : '+why);return;}
+    ding('sent');
     if(!chat.msgs.some(function(x){return x.id===r.data.id;}))chat.msgs.push(r.data);
     renderContacts();renderMsgs();await setSub();
     if(chat.remKind==='free'&&chat.rem===1){var W="⚠️ Attention : il te reste 1 seul message gratuit aujourd'hui dans cette conversation (limite de "+FREE_LIMIT+" par jour). Passe en Premium pour écrire sans limite.";try{var ne=$('chatNote');if(ne){ne.textContent=W;ne.style.color='#b45309';ne.style.fontWeight='700';}}catch(e){}showToast(W);}else if(chat.rem!=null&&((chat.remKind==='free'&&chat.rem<=2)||(chat.remKind==='pending'&&chat.rem<=1))){var r0=chat.rem,pl=r0>1?'s':'';showToast(r0===0?(chat.remKind==='pending'?'✉️ Dernier message avant l\'acceptation de ton invitation':'🎁 Dernier message gratuit utilisé aujourd\'hui. Reviens demain ou passe en Premium ⭐'):'⚠️ Plus que '+r0+' message'+pl+(chat.remKind==='free'?' gratuit'+pl+' aujourd\'hui':' avant acceptation'));}
+  }
+  /* un seul envoi à la fois : un double appui ne duplique plus le message */
+  $('chatForm').addEventListener('submit',async function(e){
+    if(chat.sending){e.preventDefault();e.stopImmediatePropagation();return;}
+    chat.sending=true;
+    try{await sendCore(e);}catch(x){console.error('envoi:',x);}finally{chat.sending=false;}
   },true);
 
   /* ---------- paiements ---------- */

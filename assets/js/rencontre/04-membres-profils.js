@@ -87,6 +87,7 @@
 
   /* ---------- tchat réel ---------- */
   var chat={msgs:[],inv:{},blocks:{},rem:null,remKind:'',current:null,timer:null,channel:null,rt:null,rtFor:null,typing:false,peerRead:null,noRead:false,loaded:false};
+  window.nljChatCurrent=function(){return chat.current;};
   var notified={};
   var FREE_LIMIT=20,PENDING_LIMIT=3;
   function invState(u){if(chat.blocks&&chat.blocks[u])return 'blocked';var i=chat.inv&&chat.inv[u];if(!i)return 'none';if(i.status==='accepted')return 'accepted';var out=i.sender_id===(NLJ.user&&NLJ.user.id);if(i.status==='declined')return out?'declined_out':'declined_in';return out?'pending_out':'pending_in';}

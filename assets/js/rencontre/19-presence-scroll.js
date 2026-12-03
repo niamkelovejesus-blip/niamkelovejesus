@@ -12,6 +12,14 @@
     document.querySelectorAll('.mg-ct[data-chat]').forEach(function(c){
       c.classList.toggle('is-online',online.has(c.getAttribute('data-chat')));
     });
+    /* en-tête de la conversation : « ● En ligne » à côté du nom */
+    var ps=document.getElementById('chatPresence');
+    if(ps){
+      var cur=window.nljChatCurrent?window.nljChatCurrent():null;
+      var on=!!cur&&online.has(String(cur));
+      if(ps.hidden===on)ps.hidden=!on;
+      var tx=on?'En ligne':'';if(ps.textContent!==tx)ps.textContent=tx;
+    }
   }
   window.nljApplyPresence=apply;
 
@@ -66,5 +74,9 @@
     var box=document.getElementById('chatContacts');if(!box||box._nljP)return;box._nljP=1;
     new MutationObserver(function(){if(window.nljApplyPresence)window.nljApplyPresence();}).observe(box,{childList:true});
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();
+  function hook2(){
+    var t=document.getElementById('chatTitle');if(!t||t._nljP)return;t._nljP=1;
+    new MutationObserver(function(){if(window.nljApplyPresence)window.nljApplyPresence();}).observe(t,{childList:true,characterData:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){hook();hook2();});else{hook();hook2();}
 })();

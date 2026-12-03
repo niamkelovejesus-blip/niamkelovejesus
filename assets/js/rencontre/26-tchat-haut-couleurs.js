@@ -23,7 +23,7 @@
     m.style.setProperty('--nl-navy',c.navy);m.style.setProperty('--chat',c.navy);m.style.setProperty('--chat-dark',c.navy);
     m.style.setProperty('--nl-gold-soft',c.soft);m.style.setProperty('--nl-gold',dark(c.soft));
     var lum=(0.299*parseInt(c.soft.slice(1,3),16)+0.587*parseInt(c.soft.slice(3,5),16)+0.114*parseInt(c.soft.slice(5,7),16))/255,lt=lum<0.6;
-    m.style.setProperty('--nlj-me-text',lt?'#ffffff':'#1f1608');m.style.setProperty('--nlj-me-sub',lt?'rgba(255,255,255,.8)':'rgba(15,42,74,.6)');
+    m.classList.toggle('bub-light',!lt);m.style.setProperty('--nlj-me-text',lt?'#ffffff':'#1f1608');m.style.setProperty('--nlj-me-sub',lt?'rgba(255,255,255,.8)':'rgba(15,42,74,.6)');
     m.style.setProperty('--nlj-them',c.them);
     var ins=document.querySelectorAll('#chatPal input[data-k]');for(var i=0;i<ins.length;i++)ins[i].value=c[ins[i].getAttribute('data-k')];
   }

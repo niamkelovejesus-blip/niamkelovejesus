@@ -1,12 +1,12 @@
-var TITLES={p1:'Niamké Love Jésus — Rencontre chrétienne centrée sur Jésus-Christ',p2:'Rencontre — Niamké Love Jésus',p3:'Mon Premium — Niamké Love Jésus',p4:'Parlons avec Jésus — Niamké Love Jésus',p5:'La Bible — Niamké Love Jésus',p6:'De Bethléem au Retour — Niamké Love Jésus'};
+var TITLES={p1:'Niamké Love Jésus — Rencontre chrétienne centrée sur Jésus-Christ',p2:'Rencontre — Niamké Love Jésus',p3:'Mon Premium — Niamké Love Jésus',p4:'Parlons avec Jésus — Niamké Love Jésus',p5:'La Bible — Niamké Love Jésus',p6:'De Bethléem au Retour — Niamké Love Jésus',p7:'Jeux bibliques à deux — Niamké Love Jésus'};
 /* Numéro de version des pages : AUTOMATIQUE (change toutes les 10 minutes), donc plus rien à modifier à la main à chaque mise en ligne.
    Le téléphone recharge ainsi la dernière version des pages (menu compris) au lieu de garder l'ancienne en mémoire. */
 var PV=String(Math.floor(Date.now()/600000));
-var URLS={p1:'pages/accueil.html?v='+PV,p2:'pages/rencontre.html?v='+PV,p3:'pages/premium.html?v='+PV,p4:'pages/parlons-avec-jesus.html?v='+PV,p5:'pages/bible.html?v='+PV,p6:'pages/jeu-jesus.html?v='+PV};
+var URLS={p1:'pages/accueil.html?v='+PV,p2:'pages/rencontre.html?v='+PV,p3:'pages/premium.html?v='+PV,p4:'pages/parlons-avec-jesus.html?v='+PV,p5:'pages/bible.html?v='+PV,p6:'pages/jeu-jesus.html?v='+PV,p7:'pages/jeux-duo.html?v='+PV};
 function navFrame(f,u){try{f.contentWindow.location.replace(u);}catch(e){f.src=u;}}
-var NAMES={p1:'accueil',p2:'rencontre',p3:'premium',p4:'parlons',p5:'bible',p6:'jeu'},BYNAME={accueil:'p1',rencontre:'p2',premium:'p3',parlons:'p4',bible:'p5',jeu:'p6'};
+var NAMES={p1:'accueil',p2:'rencontre',p3:'premium',p4:'parlons',p5:'bible',p6:'jeu',p7:'jeux2'},BYNAME={accueil:'p1',rencontre:'p2',premium:'p3',parlons:'p4',bible:'p5',jeu:'p6',jeux2:'p7'};
 var bibleReady=false,pendingBible='';
-var SUB={p4:1,p5:1,p6:1},origin='p1';
+var SUB={p4:1,p5:1,p6:1,p7:1},origin='p1';
 var loaded={},loadedLang={},cur=null,STATE={known:false,premium:false,plan:'',user:false};
 function lang(){try{return(localStorage.getItem('niamke_lang')||'fr').toLowerCase();}catch(e){return 'fr';}}
 function load(p,cb){
@@ -14,11 +14,27 @@ function load(p,cb){
   if(!loaded[p]||loadedLang[p]!==lang()){if(p==='p5')bibleReady=false;loaded[p]=true;loadedLang[p]=lang();f.onload=function(){if(cb)setTimeout(cb,300);};navFrame(f,URLS[p]);}
   else if(cb)cb();
 }
+/* Mémoire : la Bible (4 Mo), les jeux et « Parlons » restaient chargés en arrière-plan, même fermés.
+   Sur les téléphones modestes, c'est ce qui fait « planter » le site. On les vide 45 s après les avoir quittés
+   (si l'on revient avant, rien n'est perdu). */
+var freeT={};
+function scheduleFree(p){
+  ['p4','p5','p6','p7'].forEach(function(k){
+    clearTimeout(freeT[k]);
+    if(k===p||!loaded[k])return;
+    freeT[k]=setTimeout(function(){
+      if(cur===k||!loaded[k])return;
+      loaded[k]=false;if(k==='p5')bibleReady=false;
+      try{navFrame(document.getElementById(k),'about:blank');}catch(e){}
+    },45000);
+  });
+}
 function _show(p,id,pop){
+  scheduleFree(p);
   if(cur&&loaded[cur])loadedLang[cur]=lang();
   if(!SUB[p])origin=p;/* Bible, Parlons de Jésus et Jeu sont des pages « annexes » : on retient la page d'où l'on vient */
   cur=p;try{document.title=TITLES[p];}catch(e){}
-  ['p1','p2','p3','p4','p5','p6'].forEach(function(k){document.getElementById(k).classList.toggle('on',k===p);});
+  ['p1','p2','p3','p4','p5','p6','p7'].forEach(function(k){document.getElementById(k).classList.toggle('on',k===p);});
   if(!pop){try{history.pushState({p:p},'','#'+NAMES[p]);}catch(e){}}
   load(p,function(){try{document.getElementById(p).contentWindow.postMessage({nlj:'scroll',id:id||''},'*');if(p==='p2'&&window.FILTERS)document.getElementById(p).contentWindow.postMessage({nlj:'filters',church:FILTERS.church,gender:FILTERS.gender,search:FILTERS.search,ageMin:FILTERS.ageMin,ageMax:FILTERS.ageMax},'*');}catch(e){}});
 }
@@ -38,7 +54,7 @@ function sendState(){
 }
 function flushBible(){try{document.getElementById('p5').contentWindow.postMessage({nlj:'bible',q:pendingBible},'*');}catch(x){}pendingBible='';}
 window.addEventListener('message',function(e){
-  var src=null;['p1','p2','p3','p4','p5','p6'].some(function(k){if(document.getElementById(k).contentWindow===e.source){src=k;return true;}return false;});
+  var src=null;['p1','p2','p3','p4','p5','p6','p7'].some(function(k){if(document.getElementById(k).contentWindow===e.source){src=k;return true;}return false;});
   if(!src)return;
   var d=e.data;if(!d||!d.nlj)return;
   if(d.nlj==='go'&&NAMES[d.page]){var t=d.page;if(t==='p1'&&SUB[src])t=origin||'p1';/* fermer Bible / Parlons / Jeu = retour à la page d'où l'on vient */show(t,t===d.page?d.id:'');}

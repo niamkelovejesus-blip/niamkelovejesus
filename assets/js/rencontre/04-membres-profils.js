@@ -275,7 +275,7 @@
       else{tone(c,880,t,0.18,0.14);tone(c,1175,t+0.16,0.26,0.14);if(navigator.vibrate)navigator.vibrate([120,60,120]);}
     }catch(e){}
   }
-  function bellSync(){var b=$('chatBell');if(b){b.textContent=soundOn()?'🔔':'🔕';b.title=soundOn()?'Son des messages : activé':'Son des messages : coupé';}}
+  function bellSync(){var b=$('chatBell');if(b){b.textContent=soundOn()?'🔔':'🔕';b.classList.toggle('off',!soundOn());b.title=soundOn()?'Son des messages : activé':'Son des messages : coupé';}}
   (function(){var hd=document.querySelector('#chatPanel .mg-head'),rp=$('chatReport');
     if(hd&&rp&&!$('chatBell')){var b=document.createElement('button');b.type='button';b.id='chatBell';b.className='mg-hb';b.setAttribute('aria-label','Son des messages');hd.insertBefore(b,rp);
       b.addEventListener('click',function(){var on=soundOn();try{localStorage.setItem(SND_KEY,on?'0':'1');}catch(e){}bellSync();if(!on)ding('notif');});}
@@ -422,7 +422,7 @@
   }
   function applyComposer(){
     var st=chat.current?invState(chat.current):'none',off=!chat.current||st==='none'||st==='pending_in'||st==='declined_in'||st==='blocked';
-    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';
+    var bb=$('chatBlock'),rb=$('chatReport');if(bb){bb.style.display=chat.current?'':'none';bb.title=st==='blocked'?'Débloquer ce membre':'Bloquer ce membre';bb.textContent=st==='blocked'?'✅':'🚫';bb.classList.toggle('blocked',st==='blocked');}if(rb)rb.style.display=chat.current?'':'none';var cb=$('chatCall');if(cb)cb.style.display=chat.current?'':'none';
     var inp=$('chatInput'),btn=document.querySelector('#chatForm .mg-send');
     if(inp){inp.disabled=off;inp.required=!off;inp.placeholder=off?(st==='blocked'?'Membre bloqué':st==='none'?'Envoie d\'abord une invitation…':'Accepte l\'invitation pour répondre…'):'Écris un message au nom de Jésus…';}
     if(btn)btn.disabled=off;

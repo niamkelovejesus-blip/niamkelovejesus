@@ -404,7 +404,7 @@ V.messages = async () => {
   const nm = id => { const u = byU[id]; return u ? ([u.name, u.last_name].filter(Boolean).join(' ') || u.email || 'Membre') : 'Membre inconnu'; };
   cache.msg = Object.fromEntries(m.data.map(x => [x.id, x]));
   const show = b => { b = String(b || ''); return b.startsWith('voice:') ? '🎤 Message vocal' : esc(b.slice(0, 200)); };
-  $('#main').innerHTML = head('Messages', `${m.data.length} message${m.data.length > 1 ? 's' : ''} chargé${m.data.length > 1 ? 's' : ''} · supprimez les contenus inappropriés`, '<input id="s" type="search" placeholder="Rechercher un nom ou un mot">') + '<div id="t"></div><div id="mo">' + moreBtn('messages', m.data.length) + '</div>';
+  $('#main').innerHTML = head('Messages', `${m.data.length} message${m.data.length > 1 ? 's' : ''} chargé${m.data.length > 1 ? 's' : ''} · supprimez les contenus inappropriés`, '<button class="d" data-a="purgeOld">🧹 Effacer les messages de +3 jours</button><input id="s" type="search" placeholder="Rechercher un nom ou un mot">') + '<div id="t"></div><div id="mo">' + moreBtn('messages', m.data.length) + '</div>';
   const draw = () => {
     const f = $('#s').value.toLowerCase();
     $('#t').innerHTML = tbl([
@@ -893,6 +893,20 @@ const A = {
   repSuspend: id => { const t = cache.repTarget[id]; if (!t) return toast('Profil introuvable', true); return confirm('Suspendre ' + (t.name || t.email || 'ce membre') + ' ? Son profil ne sera plus visible sur le site.') && act(() => updRows(sb.from('profiles').update({ status: 'rejected' }).eq('id', t.id)), 'Profil suspendu'); },
   repRestore: id => { const t = cache.repTarget[id]; if (!t) return toast('Profil introuvable', true); return act(() => updRows(sb.from('profiles').update({ status: 'approved' }).eq('id', t.id)), 'Profil réactivé'); },
   repClose: id => confirm('Classer ce signalement ? Il sera supprimé de la liste.') && act(() => delRows(sb.from('reports').delete().eq('id', id)), 'Signalement classé'),
+  purgeOld: () => confirm('Supprimer définitivement tous les messages de plus de 3 jours (avec leurs vocaux et photos) ?') && act(async () => {
+    const cutoff = new Date(Date.now() - 3 * 864e5).toISOString();
+    for (let i = 0; i < 25; i++) {
+      const r = await q(sb.from('messages').select('id,body').lt('created_at', cutoff).limit(200));
+      const rows = r.data || []; if (!rows.length) break;
+      const body = x => String(x.body || '');
+      const v = rows.filter(x => body(x).startsWith('voice:')).map(x => body(x).slice(6));
+      const p = rows.filter(x => body(x).startsWith('photo:')).map(x => body(x).slice(6));
+      if (v.length) { try { await sb.storage.from('voice').remove(v); } catch (e) {} }
+      if (p.length) { try { await sb.storage.from('chat-photos').remove(p); } catch (e) {} }
+      await delRows(sb.from('messages').delete().in('id', rows.map(x => x.id)));
+      if (rows.length < 200) break;
+    }
+  }, 'Nettoyage terminé : messages de plus de 3 jours supprimés'),
   delMsg: id => {
     const m = cache.msg[id]; if (!m) return;
     return confirm('Supprimer définitivement ce message ?') && act(async () => {

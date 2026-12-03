@@ -987,3 +987,42 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
 .mg-b.me .mg-meta,.mg-b.me .mg-meta time{color:var(--nlj-me-sub,rgba(255,255,255,.8))!important}
 .mg-b.them{border:1px solid #ecdcae!important}
 .mg-th{background-image:none!important}
+
+
+/* ===== v33 : tchat — icônes de l'en-tête en BLANC (traits blancs, bien visibles) + affichage téléphone propre ===== */
+#chatPanel .mg-head #chatBell,#chatPanel .mg-head #chatPhoto,#chatPanel .mg-head #chatVideo,#chatPanel .mg-head #chatCall,
+#chatPanel .mg-head #chatReport,#chatPanel .mg-head #chatBlock,#chatPanel .mg-head #chatTheme{
+  font-size:0!important;color:transparent!important;width:42px!important;height:42px!important;min-width:42px;border-radius:50%!important;border:0!important;
+  background-color:rgba(255,255,255,.16)!important;background-repeat:no-repeat!important;background-position:center!important;background-size:22px 22px!important;
+  padding:0!important;opacity:1!important;filter:none!important;display:inline-grid;place-items:center;flex:none;cursor:pointer}
+#chatPanel .mg-head #chatBell{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9'/%3E%3Cpath d='M10.3 21a1.9 1.9 0 0 0 3.4 0'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatBell.off{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.7 3A6 6 0 0 1 18 8c0 2.7.4 4.6.9 6'/%3E%3Cpath d='M17 17H3s3-2 3-9c0-.7.1-1.3.3-1.9'/%3E%3Cpath d='M10.3 21a1.9 1.9 0 0 0 3.4 0'/%3E%3Cpath d='M2 2l20 20'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatPhoto{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatVideo{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='12' height='12' rx='2'/%3E%3Cpath d='M15 10l6-3v10l-6-3z'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatCall{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatReport{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21V4'/%3E%3Cpath d='M5 4h12l-2 4 2 4H5'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatBlock{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M5.6 5.6l12.8 12.8'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatBlock.blocked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 12.5l3 3 5-6'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatTheme{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.1 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z'/%3E%3Ccircle cx='7.5' cy='11' r='1' fill='%23ffffff'/%3E%3Ccircle cx='10' cy='7' r='1' fill='%23ffffff'/%3E%3Ccircle cx='15' cy='7' r='1' fill='%23ffffff'/%3E%3C/svg%3E")!important}
+#chatPanel .mg-head #chatBell:hover,#chatPanel .mg-head #chatPhoto:hover,#chatPanel .mg-head #chatVideo:hover,#chatPanel .mg-head #chatCall:hover,
+#chatPanel .mg-head #chatReport:hover,#chatPanel .mg-head #chatBlock:hover,#chatPanel .mg-head #chatTheme:hover{background-color:rgba(255,255,255,.30)!important}
+#chatPanel .mg-head .mg-back{color:#fff!important;font-weight:700}
+#chatPanel .mg-head .mg-x2{color:#fff!important}
+
+/* Téléphone : nom + statut sur la 1re ligne (sans coupure), boutons sur une 2e ligne */
+@media(max-width:760px){
+  #chatPanel .mg-head{flex-wrap:wrap!important;row-gap:10px!important;column-gap:8px!important;padding:12px!important;min-height:0!important;justify-content:flex-start}
+  #chatPanel .mg-head .mg-back{flex:none;padding:0 4px}
+  #chatPanel .mg-head .mg-av{width:46px!important;height:46px!important}
+  #chatPanel .mg-head>div{flex:1 1 0!important;min-width:0!important}
+  #chatPanel .mg-head h3{font-size:1.15rem!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #chatPanel .mg-head small{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+  #chatPanel .mg-head #chatBell,#chatPanel .mg-head #chatPhoto,#chatPanel .mg-head #chatVideo,#chatPanel .mg-head #chatCall,
+  #chatPanel .mg-head #chatReport,#chatPanel .mg-head #chatBlock,#chatPanel .mg-head #chatTheme{
+    width:40px!important;height:40px!important;min-width:40px;margin:0!important;order:5}
+  #chatPanel .mg-head::before{content:"";order:4;flex-basis:100%;height:0}
+}
+
+/* ===== v33 : fond de la discussion BLANC pour tout le monde (non modifiable) ===== */
+#chatPanel .mg-th,#chatPanel .mg-th .chat-messages,#chatPanel .mg-th .mg-note,#chatPanel .mg-th .chat-form,#chatPanel .mg-th::after{
+  background-color:#fff!important;background-image:none!important}

@@ -138,12 +138,30 @@
   /* une seule lecture à la fois : avant, sur réseau lent, les lectures s'empilaient toutes les 6 s et le site finissait par ramer puis planter */
   var _lmP=null;
   function loadMessages(){if(_lmP)return _lmP;_lmP=loadMessagesRaw().then(function(v){_lmP=null;return v;},function(){_lmP=null;});return _lmP;}
+  /* ===== Les messages s'effacent après 3 jours ===== */
+  var RET_MS=3*24*3600*1000;
+  function cutoffISO(){return new Date(Date.now()-RET_MS).toISOString();}
+  /* On retire du serveur (avec leurs vocaux/photos) les VIEUX messages que j'ai envoyés. Silencieux, au plus 1 fois / 30 min. */
+  async function purgeMine(){
+    if(!NLJ.user||(purgeMine._t&&Date.now()-purgeMine._t<30*60*1000))return;purgeMine._t=Date.now();
+    try{
+      var r=await supabaseClient.from('messages').select('id,body').eq('sender_id',NLJ.user.id).lt('created_at',cutoffISO()).limit(200);
+      var rows=(r&&r.data)||[];if(!rows.length)return;
+      var v=[],p=[];
+      rows.forEach(function(x){var b=String(x.body||'');if(b.indexOf('voice:')===0)v.push(b.slice(6));else if(b.indexOf('photo:')===0)p.push(b.slice(6));});
+      if(v.length){try{await supabaseClient.storage.from('voice').remove(v);}catch(e){}}
+      if(p.length){try{await supabaseClient.storage.from('chat-photos').remove(p);}catch(e){}}
+      await supabaseClient.from('messages').delete().eq('sender_id',NLJ.user.id).in('id',rows.map(function(x){return x.id;}));
+    }catch(e){}
+  }
   async function loadMessagesRaw(){
     await loadInvites();
     var cols='id,sender_id,receiver_id,body,created_at'+(chat.noRead?'':',read_at');
-    var r=await supabaseClient.from('messages').select(cols).order('created_at',{ascending:true}).limit(1000);
-    if(r.error&&!chat.noRead&&/read_at|42703/i.test((r.error.message||'')+(r.error.code||''))){chat.noRead=true;r=await supabaseClient.from('messages').select('id,sender_id,receiver_id,body,created_at').order('created_at',{ascending:true}).limit(1000);}
+    var r=await supabaseClient.from('messages').select(cols).gte('created_at',cutoffISO()).order('created_at',{ascending:true}).limit(1000);
+    if(r.error&&!chat.noRead&&/read_at|42703/i.test((r.error.message||'')+(r.error.code||''))){chat.noRead=true;r=await supabaseClient.from('messages').select('id,sender_id,receiver_id,body,created_at').gte('created_at',cutoffISO()).order('created_at',{ascending:true}).limit(1000);}
     if(!r.error&&r.data){
+      var _cut=Date.now()-RET_MS;r.data=r.data.filter(function(x){return new Date(x.created_at).getTime()>=_cut;});   /* double sécurité : jamais de message de plus de 3 jours à l'écran */
+      purgeMine();
       var had={};chat.msgs.forEach(function(x){had[x.id]=1;});
       var fresh=chat.loaded?r.data.filter(function(x){return !had[x.id]&&x.receiver_id===NLJ.user.id;}):[];
       chat.msgs=r.data;

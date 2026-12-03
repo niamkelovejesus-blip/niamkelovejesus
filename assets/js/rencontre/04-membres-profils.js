@@ -512,7 +512,7 @@
      Impossible de « contourner » l'autorisation du micro : c'est le navigateur qui décide, pour protéger la vie privée.
      On fait donc deux choses : (1) expliquer pas à pas, avec les bons gestes selon le téléphone ; (2) proposer un PLAN B
      qui n'a besoin d'AUCUNE autorisation : enregistrer avec l'application dictaphone du téléphone, puis envoyer le fichier. */
-  var UA=navigator.userAgent||'';
+  var UA=navigator.userAgent||'',micPre=false;
   function isIOS(){return /iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
   function isAndroid(){return /Android/i.test(UA);}
   function inAppBrowser(){return /FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|MicroMessenger|Snapchat|Twitter|GSA\/|; wv\)/i.test(UA);}
@@ -524,6 +524,7 @@
       inapp:['🎤 Ouvre le site dans ton navigateur','Tu es dans le navigateur intégré d\u2019une application (Facebook, WhatsApp, TikTok…). Il bloque le micro.'],
       nomic:['🎤 Aucun micro trouvé','Ton appareil ne trouve pas de micro. Vérifie qu\u2019il n\u2019est pas débranché ou coupé.'],
       busy:['🎤 Le micro est déjà utilisé','Ferme les autres applications qui utilisent le micro (appel, enregistreur…) puis réessaie.'],
+      pre:['🎤 Avant de parler','Ton téléphone va te demander la permission d\u2019utiliser le micro. Appuie sur « Autoriser » (surtout pas sur « Bloquer »).'],
       unsupported:['🎤 Enregistrement non disponible ici','Ce navigateur ne permet pas d\u2019enregistrer directement dans le site.']
     }[kind]||['🎤 Micro indisponible',''];
     var steps='';
@@ -538,13 +539,15 @@
     }
     var o=document.createElement('div');o.className='mg-sheet mic';
     o.innerHTML='<div class="mg-sheet-c" role="dialog" aria-modal="true" style="text-align:left"><p style="text-align:center">'+esc(T[0])+'</p><div style="font-size:.92rem;color:#3b4a54;line-height:1.4">'+esc(T[1])+'</div><div class="mic-steps" style="font-size:.92rem;color:#111b21;line-height:1.5">'+steps+'</div>'
+      +(kind==='pre'?'<button type="button" class="mg-sn" data-mic="go" style="background:#0f2a4a;color:#fff">🎤 Continuer</button>':'')
       +(kind==='nomic'||kind==='busy'||kind==='denied'||kind==='unsupported'?'<button type="button" class="mg-sn" data-mic="retry" style="background:#0f2a4a;color:#fff">🔄 Réessayer</button>':'')
-      +'<button type="button" class="mg-sn" data-mic="file" style="background:#d9a441;color:#1f1608">📱 Plan B : enregistrer avec mon téléphone</button>'
-      +'<small style="text-align:center;color:#667781">Plan B : le dictaphone du téléphone s\u2019ouvre, tu enregistres, et le vocal est envoyé. Aucune autorisation nécessaire.</small>'
+      +(kind==='pre'?'':'<button type="button" class="mg-sn" data-mic="file" style="background:#d9a441;color:#1f1608">📱 Plan B : enregistrer avec mon téléphone</button>'
+      +'<small style="text-align:center;color:#667781">Plan B : le dictaphone du téléphone s\u2019ouvre, tu enregistres, et le vocal est envoyé. Aucune autorisation nécessaire.</small>')
       +'<button type="button" class="mg-sn" data-mic="close">Fermer</button></div>';
     o.addEventListener('click',function(e){
       var a=e.target&&e.target.getAttribute&&e.target.getAttribute('data-mic');
       if(e.target===o||a==='close'){o.remove();return;}
+      if(a==='go'){o.remove();micPre=true;recStart(null,true);return;}
       if(a==='retry'){o.remove();recStart(null,true);return;}
       if(a==='file'){pickVoiceFile();o.remove();}
     });
@@ -631,6 +634,13 @@
   }
   async function recStart(pe,keyboard){
     if(!voiceGate())return;
+    if(!micPre){   /* micro déjà bloqué → aide tout de suite ; première fois → on prévient d'appuyer sur « Autoriser » */
+      var st='';try{if(navigator.permissions&&navigator.permissions.query)st=(await navigator.permissions.query({name:'microphone'})).state;}catch(x){}
+      if(st==='denied'){micSheet('denied');return;}
+      var preSeen=false;try{preSeen=localStorage.getItem('nlj_mic_pre')==='1';}catch(x){}
+      if(st==='prompt'&&!preSeen&&!inAppBrowser()){try{localStorage.setItem('nlj_mic_pre','1');}catch(x){}micSheet('pre');return;}
+    }
+    micPre=false;
     var my={pid:pe?pe.pointerId:null,x0:pe?pe.clientX:0,y0:pe?pe.clientY:0,down:Date.now(),released:false,to:chat.current,locked:false,send:false};
     rec=my;
     if(pe){try{$('chatMic').setPointerCapture(pe.pointerId);}catch(e){}}

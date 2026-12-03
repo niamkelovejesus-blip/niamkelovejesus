@@ -128,7 +128,7 @@
     elRec.classList.toggle('recording',state==='rec');
     var title=R.parent?'🎤 Ta réponse en voix':'🎤 Ta question en voix';
     var h='<h4>'+title+'</h4>';
-    if(state==='idle')h+='<div class="mv-timer">0:00</div><p class="mv-hint">'+esc(hint||'Appuie sur le bouton rouge et parle')+'</p><div class="mv-row"><button type="button" class="mv-big go" data-rec="start">🎤 Parler</button><button type="button" class="mv-big cancel" data-rec="cancel">✖ Fermer</button></div>';
+    if(state==='idle')h+='<div class="mv-timer">0:00</div><p class="mv-hint">'+esc(hint||'Appuie sur le bouton rouge et parle')+'</p>'+(R.err?'<div style="text-align:left;font-size:.9rem;line-height:1.5;margin:6px 0">'+R.err+'</div><div class="mv-row"><button type="button" class="mv-big go" data-rec="file">📱 Plan B : enregistrer avec mon téléphone</button></div>':'')+'<div class="mv-row"><button type="button" class="mv-big go" data-rec="start">🎤 Parler</button><button type="button" class="mv-big cancel" data-rec="cancel">✖ Fermer</button></div>';
     if(state==='rec')h+='<div class="mv-timer" id="mvTimer">0:00</div><p class="mv-hint">Je t\'écoute… (max '+MAXSEC+' secondes)</p><div class="mv-row"><button type="button" class="mv-big stop" data-rec="stop">⏹️ Terminer</button></div>';
     if(state==='review')h+='<div class="mv-timer">'+mmss(R.dur)+'</div><audio controls src="'+esc(R.url||'')+'"></audio><p class="mv-hint">Écoute, puis envoie.</p><label class="mv-trl" for="mvTr">📝 Texte de ton message (traduit pour les autres membres). Corrige-le si besoin :</label><textarea id="mvTr" class="mv-trbox" rows="3" maxlength="1200" translate="no"'+(R.busy?' disabled':'')+'>'+esc(R.tr||'')+'</textarea><div class="mv-row"><button type="button" class="mv-big send" data-rec="send"'+(R.busy?' disabled':'')+'>'+(R.busy?'⏳ Envoi…':'✅ Envoyer')+'</button><button type="button" class="mv-big redo" data-rec="redo"'+(R.busy?' disabled':'')+'>🔁 Refaire</button><button type="button" class="mv-big cancel" data-rec="cancel">✖ Annuler</button></div>';
     elRec.innerHTML=h;
@@ -136,12 +136,34 @@
   function openRec(parent){
     if(!ME){elLogin.hidden=false;toast('🔒 Connecte-toi pour parler');try{elLogin.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}return;}
     if(!navigator.mediaDevices||!window.MediaRecorder){toast("🎤 Ton téléphone ne permet pas l'enregistrement ici. Essaie Chrome ou Safari à jour.");return;}
-    AU.pause();cleanup();R.parent=parent||null;R.url=null;R.busy=false;recUI('idle');elRec.classList.add('open');
+    AU.pause();cleanup();R.parent=parent||null;R.url=null;R.busy=false;R.err=null;recUI('idle');elRec.classList.add('open');
   }
   function closeRec(){cleanup();if(R.url){try{URL.revokeObjectURL(R.url);}catch(e){}R.url=null;}elRec.classList.remove('open','recording');}
+  /* Le navigateur mémorise « Bloquer » : le site ne peut PAS le débloquer. On guide pas à pas + Plan B sans autorisation. */
+  function micHelp(e){
+    var UA=navigator.userAgent||'',n=(e&&e.name)||'',ios=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),and=/Android/i.test(UA);
+    if(/FBAN|FBAV|FB_IAB|Instagram|TikTok|musical_ly|Line\/|MicroMessenger|Snapchat|Twitter|GSA\/|; wv\)/i.test(UA))return{m:'🎤 Ouvre le site dans Chrome ou Safari',s:'<ol><li>Touche les <b>trois points ⋮</b></li><li>Choisis <b>« Ouvrir dans Chrome »</b> ou <b>« Ouvrir dans Safari »</b></li></ol>'};
+    if(n==='NotFoundError'||n==='OverconstrainedError')return{m:'🎤 Aucun micro trouvé sur cet appareil.',s:''};
+    if(n==='NotReadableError'||n==='AbortError')return{m:'🎤 Le micro est déjà utilisé. Ferme les autres applications (appel, enregistreur) puis réessaie.',s:''};
+    return{m:'🎤 Le micro est bloqué. On le réactive en 20 secondes :',s:ios?'<ol><li>Touche <b>aA</b> (ou le cadenas) à gauche de l\u2019adresse</li><li><b>Réglages du site web</b></li><li>À côté de <b>Micro</b> : <b>Autoriser</b></li><li>Reviens ici et touche « Parler »</li></ol>':and?'<ol><li>Touche le <b>cadenas 🔒</b> à gauche de l\u2019adresse</li><li><b>Autorisations</b> puis <b>Micro</b></li><li>Choisis <b>Autoriser</b></li><li>Reviens ici et touche « Parler »</li></ol>':'<ol><li>Clique sur le <b>cadenas 🔒</b> à gauche de l\u2019adresse</li><li>À côté de <b>Micro</b> : <b>Autoriser</b></li><li>Recharge la page puis réessaie</li></ol>'};
+  }
+  function pickFile(){
+    var f=document.getElementById('mvVoiceFile');
+    if(!f){f=document.createElement('input');f.type='file';f.id='mvVoiceFile';f.accept='audio/*';f.setAttribute('capture','');f.hidden=true;document.body.appendChild(f);
+      f.addEventListener('change',function(){
+        var file=f.files&&f.files[0];if(!file)return;
+        if(file.size>12*1024*1024){toast('❌ Fichier trop gros (12 Mo max)');return;}
+        var url=URL.createObjectURL(file),au=new Audio();au.preload='metadata';
+        au.onloadedmetadata=function(){var d=isFinite(au.duration)?Math.round(au.duration):0;
+          if(d>MAXSEC+5){try{URL.revokeObjectURL(url);}catch(x){}toast('⏱️ Vocal trop long (max '+MAXSEC+' secondes)');return;}
+          cleanup();R.blob=file;R.dur=Math.max(1,d);R.url=url;R.err=null;recUI('review');};
+        au.onerror=function(){try{URL.revokeObjectURL(url);}catch(x){}toast("❌ Ce fichier audio n'est pas lisible");};
+        au.src=url;});}
+    f.value='';f.click();
+  }
   async function startRec(){
-    var stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){recUI('idle','🎤 Autorise le micro dans ton navigateur, puis réessaie.');return;}
-    R.stream=stream;R.chunks=[];var mime=pickMime(),mr;
+    var stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){var hp=micHelp(e);R.err=hp.s;recUI('idle',hp.m);return;}
+    R.err=null;R.stream=stream;R.chunks=[];var mime=pickMime(),mr;
     try{mr=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);}catch(e){stopStream();recUI('idle','🎤 Enregistrement impossible sur cet appareil.');return;}
     R.mr=mr;mr.ondataavailable=function(ev){if(ev.data&&ev.data.size)R.chunks.push(ev.data);};
     mr.onstop=function(){clearInterval(R.tick);srStop();stopStream();var type=(mr.mimeType||mime||'audio/webm');R.blob=new Blob(R.chunks,{type:type});R.dur=Math.max(0,Math.round((Date.now()-R.t0)/1000));
@@ -154,7 +176,7 @@
   async function sendRec(){
     var c=sb();if(!c||!ME||!R.blob||R.busy)return;var ta1=$('mvTr');if(ta1)R.tr=ta1.value;R.busy=true;recUI('review');
     var type=String(R.blob.type||'audio/webm').split(';')[0].replace(/^video\//,'audio/');
-    var ext=/mp4|m4a|aac/.test(type)?'m4a':/ogg/.test(type)?'ogg':'webm';
+    var ext=/mp4|m4a|aac/.test(type)?'m4a':/ogg/.test(type)?'ogg':/mpeg|mp3/.test(type)?'mp3':/wav/.test(type)?'wav':/3gpp/.test(type)?'3gp':/amr/.test(type)?'amr':'webm';
     if(ext==='m4a')type='audio/mp4';
     var path='membres/'+ME.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
     var up=await c.storage.from(BUCKET).upload(path,R.blob,{contentType:type,cacheControl:'31536000',upsert:false});
@@ -174,7 +196,7 @@
     if(t.id==='mvAsk'){openRec(null);return;}
     if(t.id==='mvGoLogin'){try{parent.postMessage({nlj:'go',page:'p1',id:'login'},'*');}catch(x){}return;}
     if(t.hasAttribute('data-play')){togglePlay(t.getAttribute('data-play'));return;}
-    if(t.hasAttribute('data-rec')){var a=t.getAttribute('data-rec');if(a==='start')startRec();else if(a==='stop')stopRec();else if(a==='redo'){cleanup();if(R.url){try{URL.revokeObjectURL(R.url);}catch(x){}R.url=null;}recUI('idle');}else if(a==='send')sendRec();else if(a==='cancel')closeRec();return;}
+    if(t.hasAttribute('data-rec')){var a=t.getAttribute('data-rec');if(a==='start')startRec();else if(a==='stop')stopRec();else if(a==='redo'){cleanup();if(R.url){try{URL.revokeObjectURL(R.url);}catch(x){}R.url=null;}recUI('idle');}else if(a==='send')sendRec();else if(a==='file')pickFile();else if(a==='cancel')closeRec();return;}
     if(t.hasAttribute('data-reply')){openRec(t.getAttribute('data-reply'));return;}
     if(t.hasAttribute('data-open')){var o=t.getAttribute('data-open');OPEN[o]=!OPEN[o];renderList();return;}
     var c=sb();

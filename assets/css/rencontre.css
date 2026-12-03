@@ -96,7 +96,7 @@ footer{background:#0f172a;color:#cbd5e1;padding:56px 0 26px;margin-top:60px}
 .footer-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}
 footer a{display:block;color:#94a3b8;text-decoration:none;margin:7px 0;font-size:.9rem}
 .footer-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid rgba(255,255,255,.1);margin-top:30px;padding-top:18px;font-size:.85rem}
-.toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%) translateY(130px);background:#0f172a;color:#fff;padding:13px 20px;border-radius:999px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-weight:700;transition:.4s;z-index:100001;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(130px);background:#0f172a;color:#fff;padding:13px 20px;border-radius:999px;box-shadow:0 20px 50px rgba(0,0,0,.3);font-weight:700;transition:.4s;z-index:999}
 .toast.show{transform:translateX(-50%) translateY(0)}
 .chat-panel{margin-top:22px;background:#fff;border-radius:20px;padding:22px;box-shadow:var(--shadow);border:1px solid #eef2f7}
 .chat-messages{display:flex;flex-direction:column;gap:10px;max-height:320px;overflow:auto;margin:16px 0}
@@ -889,3 +889,70 @@ html.nlj-pres-ready .mg-ct.is-online .mg-ci b::after{background:#22c55e!importan
   #gameBoard{scroll-margin-top:60px;padding:16px}
   #gameBoard [data-nlj-act="flipCard"]{height:72px!important;padding:4px 2px!important;font-size:.78rem!important;text-align:center}
 }
+
+
+/* === v30 : messagerie plein écran, comme WhatsApp Web / Telegram ===
+   Ordinateur et tablette : la messagerie occupe tout l'écran (liste des conversations à gauche, discussion à droite).
+   Téléphone : déjà en plein écran (règles plus haut). Pour revenir à la petite fenêtre : supprimer ce bloc. */
+@media(min-width:761px){
+  #chatPanel{padding:0!important;align-items:stretch!important;justify-content:stretch!important;background:var(--nl-cream,#fdf6ea)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  #chatPanel .msgr{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:0!important;box-shadow:none!important;grid-template-columns:clamp(320px,30vw,440px) minmax(0,1fr)}
+  #chatPanel .msgr .mg-list{border-right:1px solid #eadfc8}
+  #chatPanel .msgr .mg-th{min-height:0;height:100%}
+  /* le fil de discussion reste lisible sur grand écran : colonne centrée, comme Telegram Desktop */
+  #chatPanel .msgr .chat-messages{padding:18px max(16px,calc((100% - 860px)/2))!important;gap:4px!important}
+  #chatPanel .msgr .chat-form{padding-left:max(14px,calc((100% - 860px)/2))!important;padding-right:max(14px,calc((100% - 860px)/2))!important}
+  #chatPanel .msgr .mg-note{padding-left:max(14px,calc((100% - 860px)/2));padding-right:max(14px,calc((100% - 860px)/2))}
+  #chatPanel .mg-b{max-width:68%!important}
+  #chatPanel .mg-head{padding-left:22px!important;padding-right:22px!important}
+}
+@media(min-width:1400px){
+  #chatPanel .mg-b{max-width:60%!important}
+}
+
+/* === v31 : bouton appel audio dans l'en-tête de la discussion === */
+#chatCall{font-size:1.25rem;width:42px;height:42px;border-radius:50%;display:inline-grid;place-items:center;background:rgba(255,255,255,.14)!important;color:#fff;flex:none;transition:background-color .15s,transform .15s}
+#chatCall:hover{background:rgba(255,255,255,.28)!important;transform:scale(1.06)}
+
+/* === v32 : message vocal comme WhatsApp (appui long, glisser pour annuler / verrouiller, lecteur à forme d'onde) === */
+/* micro à droite : rond doré, comme le bouton envoyer ; le bouton ➤ n'apparaît que lorsqu'on écrit */
+#chatForm{position:relative}
+#chatForm #chatMic{width:52px!important;height:52px!important;border:0!important;background-color:var(--nl-gold-soft,#c9a063)!important;background-size:26px 26px!important;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .15s,box-shadow .15s,background-color .15s;flex:none}
+#chatForm #chatMic{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6'/%3E%3C/svg%3E")!important}
+#chatForm #chatMic:hover{background-color:#b8893f!important;transform:none}
+#chatForm:not(.has-text):not(.locked) .mg-send{display:none!important}
+#chatForm.has-text:not(.recording) #chatMic{display:none!important}
+
+/* pendant l'enregistrement : le champ de texte laisse la place à la barre rouge (point, durée, « glisse pour annuler ») */
+#chatForm.recording>:not(#chatRecBar):not(#chatMic):not(#chatRecLock){display:none!important}
+#chatRecBar{display:none;flex:1;min-width:0;align-items:center;gap:10px;height:52px;padding:0 16px;border-radius:999px;background:#f3eadb;border:1px solid #e3d3ad;color:var(--nl-navy,#0f2a4a)}
+#chatForm.recording #chatRecBar{display:flex}
+#chatRecBar .rb-dot{width:12px;height:12px;border-radius:50%;background:#dc2626;flex:none;animation:rbPulse 1.1s ease-in-out infinite}
+#chatRecBar #chatRecTime{font-variant-numeric:tabular-nums;font-size:1.05rem;min-width:3ch}
+#chatRecBar #chatRecHint{margin-inline-start:auto;font-size:.85rem;color:#7a5f2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatRecCancel{display:none;border:0;background:transparent;font-size:1.25rem;cursor:pointer;padding:4px;margin-inline-start:-6px;flex:none}
+#chatForm.locked #chatRecCancel{display:inline-block}
+@keyframes rbPulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#chatRecBar .rb-dot{animation:none}}
+/* bouton maintenu : il grossit ; une fois verrouillé il devient un bouton « envoyer » ➤ */
+#chatForm.recording:not(.locked) #chatMic{transform:scale(1.35);box-shadow:0 0 0 10px rgba(201,160,99,.28)}
+#chatForm.locked #chatMic{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 2L11 13M22 2l-7 20-4-9-9-4z'/%3E%3C/svg%3E")!important;background-color:#0f2a4a!important}
+/* cadenas « glisse vers le haut pour verrouiller » */
+#chatRecLock{display:none;position:absolute;inset-inline-end:12px;bottom:84px;width:44px;height:64px;border-radius:999px;background:#fff;box-shadow:0 4px 14px rgba(15,42,74,.25);flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:1.2rem;pointer-events:none}
+#chatRecLock small{font-size:.8rem;color:#7a5f2a;font-weight:800}
+#chatForm.recording:not(.locked) #chatRecLock{display:flex}
+
+/* lecteur de vocal : ▶/⏸ + forme d'onde + durée + vitesse */
+.mg-b.vc{min-width:min(260px,100%)}
+.vp{display:flex;align-items:center;gap:10px;min-width:230px}
+.vp-btn{width:42px;height:42px;border-radius:50%;border:0;background:#0f2a4a;cursor:pointer;flex:none;display:grid;place-items:center;padding:0;-webkit-tap-highlight-color:transparent}
+.vp-btn::before{content:"";border-style:solid;border-width:8px 0 8px 13px;border-color:transparent transparent transparent #fff;margin-inline-start:3px}
+.vp.playing .vp-btn::before{border:0;width:13px;height:16px;margin:0;background:linear-gradient(90deg,#fff 0 4px,transparent 4px 9px,#fff 9px 13px)}
+html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
+.vp-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.vp-bars{display:flex;align-items:center;gap:2px;height:30px;cursor:pointer;touch-action:pan-y}
+.vp-bars i{flex:1;min-width:2px;border-radius:2px;background:rgba(15,42,74,.28);transition:background-color .1s}
+.vp-bars i.on{background:#0f2a4a}
+.vp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.72rem;color:rgba(15,42,74,.75)}
+.vp-time{font-variant-numeric:tabular-nums}
+.vp-spd{border:0;background:rgba(15,42,74,.12);color:#0f2a4a;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:800;cursor:pointer}

@@ -960,11 +960,11 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
 /* ===== COULEURS DU TCHAT (discussion instantanée) — C'EST ICI QU'IL FAUT MODIFIER =====
    Ce bloc est volontairement le DERNIER du fichier : il gagne sur tous les blocs précédents (v27, v29...).
    --nl-navy      : en-tête de la conversation, titres, texte
-   --nl-gold-soft : bulles de MES messages, boutons micro/envoyer
+   --nl-gold-soft : bulles de MES messages (bleu), bouton micro/envoyer
    --nl-gold      : petits accents (heure non lue, pastille)
    --nl-cream     : fond de la fenêtre et de la liste
    Après modification : changer aussi le numéro ?v=... de rencontre.css dans pages/rencontre.html, sinon le téléphone garde l'ancienne version en mémoire. */
-.msgr{--nl-navy:#0f2a4a;--chat:#0f2a4a;--chat-dark:#0f2a4a;--nl-gold-soft:#c9a063;--nl-gold:#b8893f;--nl-cream:#fdf6ea}
+.msgr{--nl-navy:#0f2a4a;--chat:#0f2a4a;--chat-dark:#0f2a4a;--nl-gold-soft:#1d4a7e;--nl-gold:#14365c;--nl-cream:#ffffff;--nlj-them:#ffffff;--nlj-me-text:#ffffff;--nlj-me-sub:rgba(255,255,255,.8)}
 
 /* ===== Tchat : 📷 photo, 📹 caméra et 🎨 couleur dans l'en-tête (v30) ===== */
 .mg-head{position:relative}
@@ -975,3 +975,15 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
 #chatPal[hidden]{display:none}
 #chatPal button{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0}
 #chatPal button[aria-pressed="true"]{box-shadow:0 0 0 3px #0f172a}
+.mg-b.them{background:var(--nlj-them,#f3eadb)!important}
+#chatPal{flex-direction:column;flex-wrap:nowrap;max-width:none;width:250px;gap:8px}
+#chatPal .pal-row{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid #eef0f3}
+#chatPal .pal-pick{display:flex;align-items:center;justify-content:space-between;font-size:.88rem;color:#0f2a4a;font-weight:600}
+#chatPal .pal-pick input{width:46px;height:30px;border:1px solid #cbd5e1;border-radius:8px;padding:0;background:#fff;cursor:pointer}
+#chatPal .pal-reset{border:0;background:#f1f5f9;color:#334155;border-radius:10px;padding:8px;font-size:.8rem;cursor:pointer;width:auto;height:auto;box-shadow:none}
+
+/* v31 : fond blanc, mes bulles bleues (texte clair), bulles reçues blanches avec fin liseré doré */
+.mg-b.me{color:var(--nlj-me-text,#fff)!important}
+.mg-b.me .mg-meta,.mg-b.me .mg-meta time{color:var(--nlj-me-sub,rgba(255,255,255,.8))!important}
+.mg-b.them{border:1px solid #ecdcae!important}
+.mg-th{background-image:none!important}

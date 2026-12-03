@@ -965,3 +965,13 @@ html[dir="rtl"] .vp-btn::before{transform:scaleX(-1)}
    --nl-cream     : fond de la fenêtre et de la liste
    Après modification : changer aussi le numéro ?v=... de rencontre.css dans pages/rencontre.html, sinon le téléphone garde l'ancienne version en mémoire. */
 .msgr{--nl-navy:#0f2a4a;--chat:#0f2a4a;--chat-dark:#0f2a4a;--nl-gold-soft:#c9a063;--nl-gold:#b8893f;--nl-cream:#fdf6ea}
+
+/* ===== Tchat : 📷 photo, 📹 caméra et 🎨 couleur dans l'en-tête (v30) ===== */
+.mg-head{position:relative}
+.mg-head #chatReport{margin-left:0!important}
+.mg-head .mg-top,.mg-head #chatPhoto,.mg-head #chatVideo,.mg-head #chatTheme{font-size:1.25rem!important;color:#fff!important;width:42px!important;height:42px!important;border-radius:50%!important;border:0!important;background:rgba(255,255,255,.14)!important;background-image:none!important;display:inline-grid;place-items:center;flex:none;padding:0;opacity:1;cursor:pointer;transition:background-color .15s,transform .15s}
+.mg-head .mg-top:hover{background:rgba(255,255,255,.28)!important;transform:scale(1.06)}
+#chatPal{position:absolute;top:calc(100% + 6px);inset-inline-end:14px;z-index:20;display:flex;gap:10px;flex-wrap:wrap;max-width:230px;padding:12px;border-radius:16px;background:#fff;box-shadow:0 10px 30px rgba(15,42,74,.28)}
+#chatPal[hidden]{display:none}
+#chatPal button{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1;cursor:pointer;padding:0}
+#chatPal button[aria-pressed="true"]{box-shadow:0 0 0 3px #0f172a}
